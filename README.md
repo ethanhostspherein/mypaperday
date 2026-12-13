@@ -96,7 +96,8 @@ Production build:
 
 ```bash
 npm run build
-npm start          # serves the build on http://localhost:3210
+npm run preview    # serves the build on http://localhost:3210
+npm start          # production: listens on $PORT (default 3000)
 ```
 
 Type check, and run the quick-add parser tests:

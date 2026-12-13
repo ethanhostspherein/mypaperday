@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "next dev -p 3210",
     "build": "next build",
-    "start": "next start -p 3210"
+    "start": "next start",
+    "preview": "next start -p 3210"
   },
   "dependencies": {
     "@tailwindcss/postcss": "^4.3.5",
@@ -23,5 +24,8 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "typescript": "^5"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }
