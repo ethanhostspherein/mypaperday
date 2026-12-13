@@ -1,33 +1,180 @@
+<div align="center">
+
 # MyPaperDay
 
-**Your day, pinned on paper.** A daily planner that feels like paper: a tear-off wall calendar with photos, a weekly diary, a cork pinboard, a focus timer and a morning briefing with weather and news.
+**Your day, pinned on paper.**
+
+A daily planner that looks and feels like paper: a tear-off photo wall calendar, a hardback week diary, a cork pinboard, a kitchen-timer focus clock and a morning briefing with weather and news.
+
+![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white)
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
+![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?logo=tailwindcss&logoColor=white)
+![Motion](https://img.shields.io/badge/Motion-15-FF0055?logo=framer&logoColor=white)
+![PWA](https://img.shields.io/badge/PWA-installable-5A0FC8?logo=pwa&logoColor=white)
+
+</div>
+
+---
+
+## Contents
+
+- [Features](#features)
+- [Technology](#technology)
+- [Getting started](#getting-started)
+- [Project structure](#project-structure)
+- [How it works](#how-it-works)
+- [Data sources](#data-sources)
+- [Keyboard shortcuts](#keyboard-shortcuts)
+- [Accessibility and motion](#accessibility-and-motion)
+- [Deployment](#deployment)
 
 ## Features
 
-- **Briefing:** today's sky animated over the month's photo, a 7-day forecast, today's plan, countdowns and *The Morning Paper* (BBC, The Hindu, Hacker News, plus Wikipedia's "On this day").
-- **Calendar:** tear-off month sheet (drag the page to turn it), weather and public holidays on the days, a day card with a priority note, and a one-line journal.
-- **Week:** an open hardback diary with ruled pages, a habit tracker and a weekly review.
-- **Pinboard:** drag sticky notes on cork, grouped and timeline views.
-- **Focus:** kitchen-timer dial, focus stats and background sounds.
-- **Also:** plain-words quick add ("lunch with Sam tomorrow 1pm"), repeat and reminders, Ctrl/Cmd+K search, light/dark themes, print the month, installable PWA that works offline.
+### Briefing
+- A hero with the month's photo, today's weather animated over it (sun, cloud, rain, snow, storm, fog, starry night), a greeting and a 7-day forecast.
+- **The Morning Paper:** a broadsheet-style front page with a lead story, columns and "On this day". Choose your sections: World, India, Business, Tech, Science and Sport.
+- Today's plan, countdowns, a quick focus timer and a one-line journal.
 
-Everything is saved on your device (localStorage / IndexedDB). No account and no API keys needed.
+### Calendar
+- A tear-off wall calendar. Drag the page, or use the arrows, to turn the month.
+- Weather and public holidays (24 countries) marked on the days.
+- A day card with pinned notes, a priority note and rescheduling.
+- A Today panel with the current weather and a 7-day strip.
+- Print the month on A4 landscape.
 
-## Run it
+### Week
+- An open hardback diary with ruled pages and day boxes.
+- A habit tracker with streaks, a one-line journal for each day, and weekly goals.
+- A **Weekly review** page (`/review`): what got done, focus time and habits.
+
+### Pinboard
+- Sticky notes on cork. Drag them anywhere, in five paper colours.
+- Grouped and timeline views.
+
+### Focus
+- A kitchen-timer dial, linking a session to a note.
+- Focus stats and optional background sounds.
+
+### Everywhere
+- **Quick add in plain words:** "Lunch with Sam tomorrow 1pm", "Gym every weekday 7am remind me".
+- Repeating notes and reminders.
+- `Ctrl` / `Cmd` + `K` (or `/`) search across every note.
+- Your own photos for each month, photo themes, and light, dark and system appearance.
+- Installable as an app (PWA) that keeps working offline.
+- **Private by design:** no account, no sign-up and no tracking. Everything is saved on your device.
+
+## Technology
+
+| Area | Technology |
+|---|---|
+| Framework | [Next.js 16](https://nextjs.org) (App Router, Turbopack, route handlers) |
+| UI | [React 19](https://react.dev) |
+| Language | [TypeScript 5](https://www.typescriptlang.org) (strict mode) |
+| Styling | [Tailwind CSS 4](https://tailwindcss.com) with `@tailwindcss/postcss`, container queries, `light-dark()` colour tokens |
+| Animation | [Motion 15](https://motion.dev) (`motion/react`) and CSS keyframes, plus a `<canvas>` particle layer for rain, snow and stars |
+| Icons | [Lucide](https://lucide.dev) (`lucide-react`) |
+| Fonts | Inter and Caveat through `next/font` |
+| State | React context and `useSyncExternalStore` stores over `localStorage`, synced across tabs |
+| Photo storage | IndexedDB, for your own month photos |
+| Offline | A hand-written service worker (`public/sw.js`) and a web app manifest |
+| Server | Next.js route handlers that fetch, parse and cache the public feeds (RSS, ICS, JSON) |
+| Runtime | Node.js 20 or later |
+
+No database and no API keys: every data source is free and needs no key.
+
+## Getting started
+
+Requirements: **Node.js 20+** and npm.
 
 ```bash
 npm install
-npm run dev      # http://localhost:3210
-npm run build && npm start
+npm run dev        # development server on http://localhost:3210
 ```
 
-Needs Node.js 20+. The `/api` routes (news, weather, holidays, city search) run on the server, so host it on a Node.js server (not static hosting).
+Production build:
+
+```bash
+npm run build
+npm start          # serves the build on http://localhost:3210
+```
+
+Type check, and run the quick-add parser tests:
+
+```bash
+npx tsc --noEmit
+npx tsx lib/parse.test.ts
+```
+
+## Project structure
+
+```
+app/
+  briefing/  calendar/  week/  pinboard/  focus/   one route for each view
+  review/                    weekly review
+  print/                     printable month
+  api/
+    paper/                   news and "On this day" (RSS + Wikipedia)
+    weather/                 forecast (Open-Meteo)
+    place/                   city search (Open-Meteo geocoding)
+    holidays/                public holidays (Google public calendars, ICS)
+  icons/[size]/              app icons drawn at request time
+  manifest.ts                PWA manifest
+  styles/base.css            colour tokens, element defaults, print rules, keyframes
+components/                  views and UI: MonthSheet, WeekDiary, Pinboard, FocusView,
+                             BriefingView, MorningPaper, WeatherSky, QuickAdd, ...
+lib/
+  parse.ts                   plain-words quick add parser (+ parse.test.ts)
+  repeat.ts                  repeating notes
+  daily.ts                   weather, holidays and paper hooks with caching
+  prefs.ts  tracking.ts      settings, habits, journal and countdowns
+  store.ts                   small external-store helper over localStorage
+  server/fetchText.ts        server fetch with timeout and caching
+public/sw.js                 service worker
+```
+
+## How it works
+
+- **Notes live on your device.** Notes, focus sessions, habits, journal lines, countdowns and settings are kept in `localStorage`. Custom photos are kept in IndexedDB. Clearing the site data in your browser removes them.
+- **Feeds go through the app's own server.** The browser only calls `/api/*`. Those routes fetch the public feeds, parse them, and cache the results (with Next.js `revalidate` and `Cache-Control`), so the browser never calls third-party sites directly.
+- **The browser caches too:** weather for 30 minutes, holidays for 7 days and the paper for 3 hours, so the app opens instantly and works offline.
 
 ## Data sources
 
-Weather and city search: [Open-Meteo](https://open-meteo.com) · Holidays: Google public holiday calendars · News: BBC News, The Hindu and Hacker News RSS · On this day: Wikipedia · Photos: Unsplash.
-Check each source's terms before commercial use.
+| Data | Source |
+|---|---|
+| Weather and city search | [Open-Meteo](https://open-meteo.com) |
+| Public holidays | Google public holiday calendars (ICS) |
+| News | BBC News, The Hindu and Hacker News ([hnrss.org](https://hnrss.org)) RSS feeds |
+| On this day | [Wikipedia](https://www.wikipedia.org) REST API |
+| Month photos | [Unsplash](https://unsplash.com) |
 
-## Stack
+> Some of these sources allow non-commercial use only (for example, BBC feeds and Open-Meteo's free tier). Check each source's terms before commercial use.
 
-Next.js 16, React 19, TypeScript, Tailwind CSS 4, Motion, Lucide.
+## Keyboard shortcuts
+
+| Keys | Action |
+|---|---|
+| `N` | New note |
+| `Ctrl` / `Cmd` + `K` or `/` | Search |
+| `1` – `5` | Switch view (Briefing, Calendar, Week, Pinboard, Focus) |
+| `T` | Jump to today |
+| `←` `→` `↑` `↓` | Move between days on the calendar |
+| `Page Up` / `Page Down` | Previous or next month |
+
+## Accessibility and motion
+
+- All controls can be reached and used with the keyboard, with visible focus rings and labelled buttons.
+- With **Reduce motion** turned on in your system settings, animations are switched off, and the weather sky shows a still picture.
+- Weather animations pause when they are off screen or the tab is hidden.
+- Supports light and dark modes.
+
+## Deployment
+
+This repository holds the **source code only**. The app is not deployed from GitHub.
+
+MyPaperDay runs as a Node.js server, because the `/api` routes need one; static hosting won't work. To run it on a server, build it and start it with `npm run build` and `npm start`.
+
+---
+
+© MyPaperDay. All rights reserved.
