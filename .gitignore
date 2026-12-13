@@ -1,0 +1,15 @@
+# dependencies and builds
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+
+# local env and secrets
+.env*
+!.env.example
+
+# logs and OS files
+npm-debug.log*
+.DS_Store
+Thumbs.db

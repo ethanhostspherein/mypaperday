@@ -1,0 +1,76 @@
+/* MyPaperDay's ground floor: colour tokens, element defaults, and the few rules utilities can't say.
+   Everything else is Tailwind utilities in the components. Sits in @layer base, under every utility. */
+@layer base {
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#ecebe7, #151310);
+  --panel: light-dark(#ffffff, #211e1a);
+  --paper: light-dark(#fffdf8, #26221d);
+  --ink: light-dark(#23201c, #f3eee6);
+  --mute: light-dark(#6b645b, #a69d90);
+  --line: light-dark(#e7e3dc, #38322b);
+  --soft: light-dark(#f4f2ee, #2c2823);
+  /* coral: --acc for marks and fills that carry no text, --acc-strong where text sits on or in it */
+  --acc: #ec5a3a;
+  --acc-strong: light-dark(#c63f1f, #f0694b);
+  --acc-ink: #ffffff;
+  --note-ink: #2a241d;
+  --note-mute: #5b5145;
+  --cover: #3c5a4a;
+  --ring: light-dark(#3f6b52, #6fbf8e);
+  --yellow: #ffe47a;
+  --pink: #ffc4d2;
+  --blue: #bfe0ff;
+  --green: #caf0b4;
+  --orange: #ffcd9c;
+  --hand: var(--font-caveat), 'Segoe Print', cursive;
+}
+
+/* a saved Light / Dark beats the system setting: the CSS build turns light-dark() into these switches */
+:root[data-scheme='dark'] { color-scheme: dark; --lightningcss-light: ; --lightningcss-dark: initial; }
+:root[data-scheme='light'] { color-scheme: light; --lightningcss-light: initial; --lightningcss-dark: ; }
+
+* { min-width: 0; }
+html { -webkit-text-size-adjust: 100%; scrollbar-color: color-mix(in srgb, var(--mute) 50%, transparent) transparent; }
+body { background: var(--bg); color: var(--ink); font: 15px/1.5 var(--font-inter), system-ui, sans-serif; overflow-x: clip; min-height: 100dvh; }
+::selection { background: color-mix(in srgb, var(--acc) 28%, transparent); color: inherit; }
+input, textarea { caret-color: var(--acc-strong); }
+button:not(:disabled), [role='button'] { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--acc); outline-offset: 2px; border-radius: 6px; }
+h1, h2, h3 { letter-spacing: -0.02em; text-wrap: balance; }
+
+/* the page column; the week widens it from inside (no utility can style an ancestor) */
+main { max-width: 1320px; margin: auto; padding: 22px 20px 56px; }
+main:has([data-week]) { max-width: 1680px; }
+@media (max-width: 640px) { main { padding: 16px 16px 48px; } }
+}
+
+@layer components {
+/* cork: four layered dot patterns, clearer as one rule than as an arbitrary utility */
+.cork {
+  background-color: #c4935f;
+  background-image: radial-gradient(#00000024 1px, transparent 1.6px), radial-gradient(#ffffff2e 1px, transparent 1.6px), radial-gradient(#6b421f40 2px, transparent 2.6px), radial-gradient(#e6b98330 3px, transparent 3.6px);
+  background-size: 7px 7px, 11px 11px, 23px 23px, 31px 31px;
+  background-position: 0 0, 3px 5px, 9px 2px, 14px 9px;
+}
+}
+
+/* print the month: the paper size, a white page whatever the appearance, colours kept on paper */
+@page { size: A4 landscape; margin: 8mm; }
+@media print {
+  html, body { background: #fff !important; color-scheme: light; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+
+/* weather over the calendar photo (components/WeatherSky.tsx) */
+@keyframes sky-drift { from { transform: translateX(-70%); } to { transform: translateX(110%); } }
+@keyframes sky-spin { to { transform: rotate(1turn); } }
+@keyframes sky-breathe { 0%, 100% { opacity: .75; transform: scale(1); } 50% { opacity: 1; transform: scale(1.08); } }
+@keyframes sky-flash { 0%, 61%, 63.5%, 65%, 100% { opacity: 0; } 62% { opacity: .55; } 64% { opacity: .35; } }
+/* small animated weather icons (WeatherIcon in components/DailyBits.tsx) */
+@keyframes wx-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1.5px); } }
+@keyframes wx-drop { 0% { transform: translateY(-2px); opacity: 0; } 30% { opacity: 1; } 100% { transform: translateY(5px); opacity: 0; } }
+@keyframes wx-sway { 0%, 100% { transform: rotate(-8deg); } 50% { transform: rotate(8deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .sky, .sky *, .wx, .wx * { animation: none !important; }
+}

@@ -1,0 +1,141 @@
+'use client';
+
+import Link from 'next/link';
+import { motion } from 'motion/react';
+import { usePathname, useRouter } from 'next/navigation';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { usePlanner } from './PlannerProvider';
+import { BookIcon, CalendarIcon, Logo, PaperIcon, PinIcon, SearchIcon, TimerIcon } from './Icons';
+import { InstallApp } from './InstallApp';
+import { QuickAdd } from './QuickAdd';
+import { Settings } from './Settings';
+import { SearchPalette, type Hit } from './SearchPalette';
+import { Button, cx } from './ui';
+
+const TABS = [
+  { href: '/briefing', label: 'Briefing', Icon: PaperIcon },
+  { href: '/calendar', label: 'Calendar', Icon: CalendarIcon },
+  { href: '/week', label: 'Week', Icon: BookIcon },
+  { href: '/pinboard', label: 'Pinboard', Icon: PinIcon },
+  { href: '/focus', label: 'Focus', Icon: TimerIcon },
+];
+
+// places where single-letter shortcuts would get in the way of typing or of another control
+const BUSY = 'input, textarea, select, [contenteditable], [aria-modal="true"], .dayover, [role=slider], [role=grid]';
+
+export function Header() {
+  const path = usePathname();
+  const router = useRouter();
+  const { select, ready, today, openEditor } = usePlanner();
+  const [adding, setAdding] = useState(false);
+  const [finding, setFinding] = useState(false);
+  const [mac, setMac] = useState<boolean | null>(null);
+  const searchBtn = useRef<HTMLButtonElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
+
+  useEffect(() => { setMac(/Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent)); }, []);
+
+  const openFind = useCallback(() => {
+    opener.current = document.activeElement as HTMLElement | null;
+    setFinding(true);
+  }, []);
+  const closeFind = useCallback(() => {
+    setFinding(false);
+    const back = opener.current?.isConnected && opener.current !== document.body ? opener.current : searchBtn.current;
+    back?.focus({ preventScroll: true });
+  }, []);
+
+  // Shortcuts: Ctrl/⌘ K or / find, 1–4 switch views, N new note, T today.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
+      const el = e.target as HTMLElement;
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') {
+        // works while typing too, but never over the note editor
+        if (!finding && el.closest('[aria-modal="true"]')) return;
+        e.preventDefault();
+        if (finding) closeFind(); else openFind();
+        return;
+      }
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (el.closest(BUSY)) return;
+      const tab = TABS[Number(e.key) - 1];
+      if (tab) { e.preventDefault(); router.push(tab.href); return; }
+      const k = e.key.toLowerCase();
+      if (k === 'n' && ready) { e.preventDefault(); setAdding(true); }
+      else if (k === 't' && today) { e.preventDefault(); select(today); if (path !== '/week') router.push('/calendar'); }
+      else if (k === '/') { e.preventDefault(); openFind(); }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [router, ready, select, today, path, finding, openFind, closeFind]);
+
+  // the day it's on gets selected and its view opens, then the editor
+  const pick = ({ note, day }: Hit) => {
+    setFinding(false);
+    searchBtn.current?.focus({ preventScroll: true });
+    if (day) { select(day); if (path !== '/calendar' && path !== '/week') router.push('/calendar'); }
+    else if (path !== '/pinboard') router.push('/pinboard');
+    openEditor(note.id);
+  };
+
+  return (
+    <header className="sticky top-0 z-30 border-b border-line bg-[color-mix(in_srgb,var(--panel)_88%,transparent)] backdrop-blur-md print:hidden">
+      <div className="mx-auto grid min-h-14 max-w-[1320px] grid-cols-[1fr_auto_1fr] items-center gap-x-4 gap-y-2 px-5 py-2 max-[860px]:grid-cols-[1fr_auto] max-[860px]:gap-x-3 max-[640px]:px-4">
+        <Link href="/calendar" className="flex h-10 items-center gap-2 justify-self-start rounded-lg text-[17px] font-bold text-ink no-underline">
+          <Logo /><span className="tracking-[-.01em]">My<span className="text-acc-strong">Paper</span>Day</span>
+        </Link>
+
+        <nav aria-label="Views" className="relative flex gap-0.5 rounded-xl bg-soft p-1 max-[860px]:order-3 max-[860px]:col-span-full max-[860px]:justify-between">
+          {TABS.map(({ href, label, Icon }, i) => {
+            const on = path === href;
+            return (
+              <Link
+                key={href}
+                href={href}
+                aria-label={label}
+                aria-current={on ? 'page' : undefined}
+                title={`${label} (${i + 1})`}
+                className={cx(
+                  'relative flex min-h-[38px] items-center gap-2 rounded-[9px] px-3 text-sm font-medium no-underline transition-colors duration-150',
+                  'max-[860px]:flex-1 max-[860px]:justify-center max-[860px]:px-2',
+                  on ? 'text-ink' : 'text-mute hover:text-ink',
+                )}
+              >
+                {/* one pill slides between tabs, so the eye follows where you went */}
+                {on && <motion.span layoutId="navpill" transition={{ type: 'spring', bounce: 0, duration: 0.32 }} className="absolute inset-0 rounded-[9px] bg-panel shadow-[0_1px_3px_#0000001f]" aria-hidden="true" />}
+                <Icon className="relative" />
+                <span className="relative max-[480px]:hidden">{label}</span>
+              </Link>
+            );
+          })}
+        </nav>
+
+        <div className="relative flex items-center justify-end gap-2">
+          <Button
+            ref={searchBtn}
+            variant="ghost"
+            aria-label="Search notes"
+            aria-haspopup="dialog"
+            aria-expanded={finding}
+            aria-keyshortcuts="Control+K Meta+K /"
+            title={`Search notes (${mac ? '⌘K' : 'Ctrl K'} or / )`}
+            onClick={() => (finding ? closeFind() : openFind())}
+            className="gap-2 px-3 max-[640px]:w-10 max-[640px]:px-0"
+          >
+            <SearchIcon width={18} height={18} />
+            {mac !== null && (
+              <kbd className="rounded-md border border-line bg-soft px-1.5 py-px font-sans text-[11px] font-semibold text-mute max-[640px]:hidden">
+                {mac ? '⌘K' : 'Ctrl K'}
+              </kbd>
+            )}
+          </Button>
+          <InstallApp />
+          <QuickAdd open={adding} setOpen={setAdding} />
+          <Settings />
+        </div>
+      </div>
+      <SearchPalette open={finding} onClose={closeFind} onPick={pick} />
+    </header>
+  );
+}
