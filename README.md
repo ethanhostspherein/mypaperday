@@ -4,6 +4,8 @@
 
 **Your day, pinned on paper.**
 
+**[mypaperday.com](https://mypaperday.com)**
+
 A daily planner that looks and feels like paper: a tear-off photo wall calendar, a hardback week diary, a cork pinboard, a kitchen-timer focus clock and a morning briefing with weather and news.
 
 ![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs&logoColor=white)
@@ -174,7 +176,9 @@ public/sw.js                 service worker
 
 This repository holds the **source code only**. The app is not deployed from GitHub.
 
-MyPaperDay runs as a Node.js server, because the `/api` routes need one; static hosting won't work. To run it on a server, build it and start it with `npm run build` and `npm start`.
+The live app at [mypaperday.com](https://mypaperday.com) runs on a Node.js web host. It is built from a local copy of the source and uploaded directly.
+
+MyPaperDay runs as a Node.js server, because the `/api` routes need one; static hosting won't work. To run it on a server, build it and start it with `npm run build` and `npm start`. `next.config.mjs` runs PostCSS in worker threads, because some build servers block the local network connection Next.js would otherwise use.
 
 ---
 
