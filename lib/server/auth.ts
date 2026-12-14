@@ -95,4 +95,3 @@ export function vapidKeys() {
 }
 
 /** A token the cron job sends to /api/push/tick, so strangers can't trigger it. */
-export const tickToken = () => derive('tick').toString('base64url').slice(0, 32);
