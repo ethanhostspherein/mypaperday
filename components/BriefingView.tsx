@@ -152,7 +152,7 @@ function TodayPlan({ day }: { day: string }) {
       )}
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <Button variant="ghost" onClick={() => newNote(day)}><PlusIcon />Add a note</Button>
-        <Link href="/calendar" className="ml-auto inline-flex min-h-10 items-center gap-1 text-[13px] font-semibold text-acc-strong no-underline hover:underline">Calendar<ArrowRight size={14} aria-hidden /></Link>
+        <Link href="/month" className="ml-auto inline-flex min-h-10 items-center gap-1 text-[13px] font-semibold text-acc-strong no-underline hover:underline">Calendar<ArrowRight size={14} aria-hidden /></Link>
       </div>
       {review && (
         <Link href={`/review?w=${review}`} className="mt-3 flex min-h-10 items-center justify-between gap-2 rounded-[10px] bg-acc-strong/10 px-3 text-[13px] font-semibold text-acc-strong no-underline transition-colors duration-150 hover:bg-acc-strong/15">

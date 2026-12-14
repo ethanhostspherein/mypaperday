@@ -13,9 +13,9 @@ export { cx };
 
 type BtnProps = React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'ghost' | 'icon' | 'icon-sm' | 'link' | 'dark'; active?: boolean };
 const BTN: Record<NonNullable<BtnProps['variant']>, string> = {
-  primary: 'inline-flex items-center justify-center gap-1.5 min-h-10 px-4 rounded-[10px] bg-acc-strong text-acc-ink font-semibold shadow-[0_6px_14px_-6px_#c63f1f99] hover:brightness-110',
+  primary: 'inline-flex items-center justify-center gap-1.5 min-h-10 px-4 rounded-full bg-acc-strong text-acc-ink font-semibold shadow-[0_6px_14px_-8px_#1f5a6399] hover:brightness-110',
   dark: 'inline-flex items-center justify-center gap-2 min-h-[52px] px-5 rounded-xl bg-ink text-panel font-semibold text-base hover:brightness-125',
-  ghost: 'inline-flex items-center justify-center gap-[7px] min-h-10 px-3.5 rounded-[10px] border border-line bg-panel text-sm font-medium hover:bg-soft',
+  ghost: 'inline-flex items-center justify-center gap-[7px] min-h-10 px-3.5 rounded-full border border-line bg-panel text-sm font-medium hover:bg-soft',
   icon: 'grid place-items-center size-10 rounded-[10px] border border-line bg-panel text-ink hover:bg-soft',
   'icon-sm': 'grid place-items-center size-[30px] rounded-lg border border-line bg-panel text-ink hover:bg-soft',
   link: 'inline-flex items-center gap-1.5 py-1.5 px-0.5 text-[13px] text-mute underline underline-offset-[3px] hover:text-ink',
@@ -140,12 +140,21 @@ export function Stat({ value, label, icon }: { value: React.ReactNode; label: Re
 }
 
 /** A push-pin. Colour via --pin (defaults to the accent). */
+/**
+ * A strip of washi tape holding a note to the desk: see-through paper tape in the note's
+ * tape colour (--pin), with torn, zig-zag ends. Kept under the old name so every note uses it.
+ */
 export function Pin({ className, color }: { className?: string; color?: string }) {
   return (
     <i
       aria-hidden="true"
       style={color ? ({ '--pin': color } as React.CSSProperties) : undefined}
-      className={cx('pin absolute left-1/2 top-[9px] -ml-[9px] block size-[18px] rounded-full shadow-[1px_4px_4px_#0005] [background:radial-gradient(circle_at_35%_30%,#ffffffb0_0_2px,transparent_3px),radial-gradient(circle_at_40%_40%,var(--pin,var(--acc))_55%,color-mix(in_srgb,var(--pin,var(--acc))_60%,#000))]', className)}
+      className={cx(
+        'pin absolute left-1/2 -top-[9px] -ml-[38px] block h-[22px] w-[76px] -rotate-[4deg] shadow-[0_1px_2px_#0000001f]',
+        '[background:linear-gradient(90deg,#ffffff1f,#ffffff00_30%,#ffffff26_70%,#ffffff00),color-mix(in_srgb,var(--pin,var(--acc))_62%,transparent)]',
+        '[clip-path:polygon(0_0,4%_12%,0_25%,4%_38%,0_50%,4%_62%,0_75%,4%_88%,0_100%,100%_100%,96%_88%,100%_75%,96%_62%,100%_50%,96%_38%,100%_25%,96%_12%,100%_0)]',
+        className,
+      )}
     />
   );
 }

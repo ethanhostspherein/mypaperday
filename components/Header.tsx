@@ -5,7 +5,7 @@ import { motion } from 'motion/react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePlanner } from './PlannerProvider';
-import { BookIcon, CalendarIcon, Logo, PaperIcon, PinIcon, SearchIcon, TimerIcon } from './Icons';
+import { BookIcon, CalendarIcon, DeskIcon, HourglassIcon, Logo, SearchIcon, SunIcon } from './Icons';
 import { InstallApp } from './InstallApp';
 import { QuickAdd } from './QuickAdd';
 import { Settings } from './Settings';
@@ -13,11 +13,11 @@ import { SearchPalette, type Hit } from './SearchPalette';
 import { Button, cx } from './ui';
 
 const TABS = [
-  { href: '/briefing', label: 'Briefing', Icon: PaperIcon },
-  { href: '/calendar', label: 'Calendar', Icon: CalendarIcon },
-  { href: '/week', label: 'Week', Icon: BookIcon },
-  { href: '/pinboard', label: 'Pinboard', Icon: PinIcon },
-  { href: '/focus', label: 'Focus', Icon: TimerIcon },
+  { href: '/today', label: 'Today', Icon: SunIcon },
+  { href: '/month', label: 'Month', Icon: CalendarIcon },
+  { href: '/diary', label: 'Diary', Icon: BookIcon },
+  { href: '/desk', label: 'Desk', Icon: DeskIcon },
+  { href: '/focus', label: 'Focus', Icon: HourglassIcon },
 ];
 
 // places where single-letter shortcuts would get in the way of typing or of another control
@@ -63,7 +63,7 @@ export function Header() {
       if (tab) { e.preventDefault(); router.push(tab.href); return; }
       const k = e.key.toLowerCase();
       if (k === 'n' && ready) { e.preventDefault(); setAdding(true); }
-      else if (k === 't' && today) { e.preventDefault(); select(today); if (path !== '/week') router.push('/calendar'); }
+      else if (k === 't' && today) { e.preventDefault(); select(today); if (path !== '/diary') router.push('/month'); }
       else if (k === '/') { e.preventDefault(); openFind(); }
     };
     document.addEventListener('keydown', onKey);
@@ -74,21 +74,21 @@ export function Header() {
   const pick = ({ note, day }: Hit) => {
     setFinding(false);
     searchBtn.current?.focus({ preventScroll: true });
-    if (day) { select(day); if (path !== '/calendar' && path !== '/week') router.push('/calendar'); }
-    else if (path !== '/pinboard') router.push('/pinboard');
+    if (day) { select(day); if (path !== '/month' && path !== '/diary') router.push('/month'); }
+    else if (path !== '/desk') router.push('/desk');
     openEditor(note.id);
   };
 
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-[color-mix(in_srgb,var(--panel)_88%,transparent)] backdrop-blur-md print:hidden">
       <div className="mx-auto grid min-h-14 max-w-[1320px] grid-cols-[1fr_auto_1fr] items-center gap-x-4 gap-y-2 px-5 py-2 max-[860px]:grid-cols-[1fr_auto] max-[860px]:gap-x-3 max-[640px]:px-4">
-        <Link href="/calendar" className="flex h-10 items-center gap-2 justify-self-start rounded-lg text-[17px] font-bold text-ink no-underline">
-          <Logo /><span className="tracking-[-.01em]">My<span className="text-acc-strong">Paper</span>Day</span>
+        <Link href="/month" className="flex h-10 items-center gap-2 justify-self-start rounded-lg text-[17px] font-bold text-ink no-underline">
+          <Logo /><span className="font-serif text-[19px] tracking-[-.01em]">My<span className="text-acc-strong">Paper</span>Day</span>
         </Link>
 
         <nav aria-label="Views" className="relative flex gap-0.5 rounded-xl bg-soft p-1 max-[860px]:order-3 max-[860px]:col-span-full max-[860px]:justify-between">
           {TABS.map(({ href, label, Icon }, i) => {
-            const on = path === href;
+            const on = path === href || (href === '/diary' && path === '/review');
             return (
               <Link
                 key={href}
@@ -99,11 +99,11 @@ export function Header() {
                 className={cx(
                   'relative flex min-h-[38px] items-center gap-2 rounded-[9px] px-3 text-sm font-medium no-underline transition-colors duration-150',
                   'max-[860px]:flex-1 max-[860px]:justify-center max-[860px]:px-2',
-                  on ? 'text-ink' : 'text-mute hover:text-ink',
+                  on ? 'text-acc-ink' : 'text-mute hover:text-ink',
                 )}
               >
                 {/* one pill slides between tabs, so the eye follows where you went */}
-                {on && <motion.span layoutId="navpill" transition={{ type: 'spring', bounce: 0, duration: 0.32 }} className="absolute inset-0 rounded-[9px] bg-panel shadow-[0_1px_3px_#0000001f]" aria-hidden="true" />}
+                {on && <motion.span layoutId="navpill" transition={{ type: 'spring', bounce: 0, duration: 0.32 }} className="absolute inset-0 rounded-[9px] bg-acc shadow-[0_1px_3px_#0000001f]" aria-hidden="true" />}
                 <Icon className="relative" />
                 <span className="relative max-[480px]:hidden">{label}</span>
               </Link>

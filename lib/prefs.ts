@@ -34,7 +34,7 @@ function guessCountry(): Country {
   return 'IN';
 }
 
-const BASE: Prefs = { theme: 'alps', appearance: 'system', place: null, units: 'c', news: ['world', 'india', 'tech'], country: 'IN', observances: false, sky: true };
+const BASE: Prefs = { theme: 'coast', appearance: 'system', place: null, units: 'c', news: ['world', 'india', 'tech'], country: 'IN', observances: false, sky: true };
 let current: Prefs = BASE;
 let loaded = false;
 const subs = new Set<() => void>();

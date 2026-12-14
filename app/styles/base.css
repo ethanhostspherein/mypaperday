@@ -3,27 +3,30 @@
 @layer base {
 :root {
   color-scheme: light dark;
-  --bg: light-dark(#ecebe7, #151310);
-  --panel: light-dark(#ffffff, #211e1a);
-  --paper: light-dark(#fffdf8, #26221d);
-  --ink: light-dark(#23201c, #f3eee6);
-  --mute: light-dark(#6b645b, #a69d90);
-  --line: light-dark(#e7e3dc, #38322b);
-  --soft: light-dark(#f4f2ee, #2c2823);
-  /* coral: --acc for marks and fills that carry no text, --acc-strong where text sits on or in it */
-  --acc: #ec5a3a;
-  --acc-strong: light-dark(#c63f1f, #f0694b);
-  --acc-ink: #ffffff;
+  --bg: light-dark(#efe7da, #17140f);
+  --panel: light-dark(#fffdf8, #221e18);
+  --paper: light-dark(#fffdf8, #27221b);
+  --ink: light-dark(#2a2620, #f3ece0);
+  --mute: light-dark(#6a6155, #a99f90);
+  --line: light-dark(#e2d8c7, #3a332a);
+  --soft: light-dark(#f6efe3, #2d2820);
+  /* teal: --acc for marks and fills that carry no text, --acc-strong where text sits on or in it */
+  --acc: light-dark(#1f5a63, #5fb3bd);
+  --acc-strong: light-dark(#1f5a63, #7cc6cf);
+  --acc-ink: light-dark(#fffdf8, #10282c);
+  /* marigold: highlights (today, the priority clip, the add button) */
+  --gold: #e9a23b;
+  --gold-ink: #2a2620;
   --note-ink: #2a241d;
   --note-mute: #5b5145;
-  --cover: #3c5a4a;
+  --cover: #1f5a63;
   --ring: light-dark(#3f6b52, #6fbf8e);
-  --yellow: #ffe47a;
-  --pink: #ffc4d2;
-  --blue: #bfe0ff;
-  --green: #caf0b4;
-  --orange: #ffcd9c;
-  --hand: var(--font-caveat), 'Segoe Print', cursive;
+  --yellow: #fbe3b5;
+  --pink: #f6d3cf;
+  --blue: #d3e3f1;
+  --green: #cfe8d9;
+  --orange: #f7d2b0;
+  --hand: var(--font-kalam), 'Segoe Print', cursive;
 }
 
 /* a saved Light / Dark beats the system setting: the CSS build turns light-dark() into these switches */
@@ -32,12 +35,12 @@
 
 * { min-width: 0; }
 html { -webkit-text-size-adjust: 100%; scrollbar-color: color-mix(in srgb, var(--mute) 50%, transparent) transparent; }
-body { background: var(--bg); color: var(--ink); font: 15px/1.5 var(--font-inter), system-ui, sans-serif; overflow-x: clip; min-height: 100dvh; }
+body { background: var(--bg); color: var(--ink); font: 15px/1.5 var(--font-figtree), system-ui, sans-serif; overflow-x: clip; min-height: 100dvh; }
 ::selection { background: color-mix(in srgb, var(--acc) 28%, transparent); color: inherit; }
 input, textarea { caret-color: var(--acc-strong); }
 button:not(:disabled), [role='button'] { cursor: pointer; }
 :focus-visible { outline: 3px solid var(--acc); outline-offset: 2px; border-radius: 6px; }
-h1, h2, h3 { letter-spacing: -0.02em; text-wrap: balance; }
+h1, h2, h3 { letter-spacing: -0.01em; text-wrap: balance; font-family: var(--font-fraunces), Georgia, serif; }
 
 /* the page column; the week widens it from inside (no utility can style an ancestor) */
 main { max-width: 1320px; margin: auto; padding: 22px 20px 56px; }
@@ -46,12 +49,11 @@ main:has([data-week]) { max-width: 1680px; }
 }
 
 @layer components {
-/* cork: four layered dot patterns, clearer as one rule than as an arbitrary utility */
-.cork {
-  background-color: #c4935f;
-  background-image: radial-gradient(#00000024 1px, transparent 1.6px), radial-gradient(#ffffff2e 1px, transparent 1.6px), radial-gradient(#6b421f40 2px, transparent 2.6px), radial-gradient(#e6b98330 3px, transparent 3.6px);
-  background-size: 7px 7px, 11px 11px, 23px 23px, 31px 31px;
-  background-position: 0 0, 3px 5px, 9px 2px, 14px 9px;
+/* kraft desk: woven paper under the taped notes */
+.kraft {
+  background-color: #cdb894;
+  background-image: repeating-linear-gradient(45deg, #ffffff12 0 2px, transparent 2px 7px), repeating-linear-gradient(-45deg, #0000000a 0 2px, transparent 2px 9px), radial-gradient(#6b4a2018 1px, transparent 1.6px);
+  background-size: auto, auto, 13px 13px;
 }
 }
 

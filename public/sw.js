@@ -1,7 +1,7 @@
 // MyPaperDay offline support: pages network-first with a cached fallback, build assets cache-first.
-const CACHE = 'tackday-v3';
+const CACHE = 'tackday-v4';
 const PHOTOS = 'tackday-photos-v1';
-const SHELL = ['/briefing', '/calendar', '/week', '/pinboard', '/focus', '/manifest.webmanifest', '/icons/192', '/icons/512'];
+const SHELL = ['/today', '/month', '/diary', '/desk', '/focus', '/manifest.webmanifest', '/icons/192', '/icons/512'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -49,6 +49,6 @@ self.addEventListener('fetch', e => {
         }
         return res;
       })
-      .catch(() => caches.match(req).then(hit => hit || caches.match('/calendar'))),
+      .catch(() => caches.match(req).then(hit => hit || caches.match('/month'))),
   );
 });

@@ -3,7 +3,7 @@ import {
   Newspaper,
   ArrowDownWideNarrow, ArrowRightLeft, Bell, BookOpen, CalendarDays, Camera, Check, ChevronLeft as ChevL,
   ChevronRight as ChevR, LayoutGrid, ListChecks, Pause, Pencil, Pin, Play, Plus, Printer, Repeat, Search,
-  SlidersHorizontal, Star, Timer, X,
+  SlidersHorizontal, Star, Timer, X, Sun, Hourglass, PanelsTopLeft, Mic, Paperclip, Droplet, Share2, Stamp,
 } from 'lucide-react';
 
 /**
@@ -40,26 +40,32 @@ export const BellIcon = icon(Bell);
 export const StepsIcon = icon(ListChecks);
 export const MoveIcon = icon(ArrowRightLeft);
 export const StarIcon = icon(Star);
+export const SunIcon = icon(Sun);
+export const HourglassIcon = icon(Hourglass);
+export const DeskIcon = icon(PanelsTopLeft);
+export const MicIcon = icon(Mic);
+export const ClipIcon = icon(Paperclip);
+export const DropIcon = icon(Droplet);
+export const ShareIcon = icon(Share2);
+export const StampIcon = icon(Stamp);
 
-/** The little red kitchen timer used for focus. */
-export const TomatoTimer = ({ size = 40 }: { size?: number }) => (
+/** A small hourglass in a wooden frame: the focus timer's mark. */
+export const HourglassMark = ({ size = 40 }: { size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden="true">
-    <circle cx="20" cy="21" r="17" fill="#e0e0dc" />
-    <circle cx="20" cy="21" r="14" fill="url(#tt)" />
-    <rect x="11" y="19.5" width="18" height="3" rx="1.5" fill="#fff" opacity=".9" />
-    <path d="M17 4.5h6l-1 3h-4z" fill="#3c6b3f" />
-    <defs>
-      <radialGradient id="tt" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ff7a5c" /><stop offset="1" stop-color="#d63a1f" /></radialGradient>
-    </defs>
+    <rect x="8" y="4" width="24" height="4" rx="1.5" fill="#7a5a3a" />
+    <rect x="8" y="32" width="24" height="4" rx="1.5" fill="#7a5a3a" />
+    <path d="M12 8c0 7 7 9 7 12s-7 5-7 12h16c0-7-7-9-7-12s7-5 7-12z" fill="#fffdf8" stroke="#2a2620" strokeWidth="1.6" />
+    <path d="M15 12h10l-5 6z" fill="#e9a23b" />
+    <path d="M20 26c-3 1-5 3-5.6 5h11.2c-.6-2-2.6-4-5.6-5z" fill="#e9a23b" />
   </svg>
 );
 
+/** A desk calendar page with a marigold paper clip: the MyPaperDay mark. */
 export const Logo = () => (
   <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true">
-    <rect x="3" y="6" width="26" height="23" rx="6" fill="#e8553d" />
-    <path d="M7 25l6-7 4 4 3-3 5 6z" fill="#fff" />
-    <circle cx="22" cy="13" r="2.5" fill="#ffd9a8" />
-    <rect x="9" y="3" width="3" height="7" rx="1.5" fill="#2a241d" />
-    <rect x="20" y="3" width="3" height="7" rx="1.5" fill="#2a241d" />
+    <rect x="4" y="7" width="24" height="21" rx="3.5" fill="#fffdf8" stroke="#1f5a63" strokeWidth="2.2" />
+    <path d="M4 13.5h24" stroke="#1f5a63" strokeWidth="2.2" />
+    <path d="M10 4v6M22 4v6" stroke="#2a2620" strokeWidth="2.2" strokeLinecap="round" />
+    <path d="M18.5 17.5v6.2a2.3 2.3 0 0 0 4.6 0v-7.4a3.6 3.6 0 0 0-7.2 0v6.4" fill="none" stroke="#e9a23b" strokeWidth="2" strokeLinecap="round" />
   </svg>
 );

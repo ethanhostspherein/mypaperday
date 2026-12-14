@@ -62,16 +62,16 @@ export function QuickAdd({ open, setOpen }: { open: boolean; setOpen: (o: boolea
     <div className="relative">
       <Button
         variant="primary"
-        title="New note ( N )"
+        title="Jot a note ( N )"
         aria-keyshortcuts="N"
         disabled={!ready}
         aria-expanded={open}
         aria-haspopup="dialog"
         onClick={() => (open ? close() : setOpen(true))}
-        aria-label="New note"
-        className="max-[860px]:px-3 max-[420px]:w-10 max-[420px]:px-0"
+        aria-label="Jot a note"
+        className="bg-gold! text-gold-ink! shadow-[0_6px_14px_-8px_#b9781a99]! max-[860px]:px-3 max-[420px]:w-10 max-[420px]:px-0"
       >
-        <PlusIcon width={16} height={16} /><span className="max-[420px]:sr-only">New note</span>
+        <PlusIcon width={16} height={16} /><span className="max-[420px]:sr-only">Jot a note</span>
       </Button>
       <AnimatePresence>
         {open && (

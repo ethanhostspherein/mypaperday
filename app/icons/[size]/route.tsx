@@ -5,21 +5,19 @@ export function generateStaticParams() {
   return [{ size: '192' }, { size: '512' }, { size: '180' }];
 }
 
-/** App icon: a red calendar page with a white mountain, drawn at install sizes. */
+/** App icon: a teal tile with a desk calendar page and a marigold clip, drawn at install sizes. */
 export async function GET(_req: Request, { params }: { params: Promise<{ size: string }> }) {
   const { size: raw } = await params;
   const size = [180, 192, 512].includes(Number(raw)) ? Number(raw) : 192;
   return new ImageResponse(
     (
-      <div style={{ width: size, height: size, display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#e8553d' }}>
+      <div style={{ width: size, height: size, display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#1f5a63' }}>
         <svg width={size * 0.62} height={size * 0.62} viewBox="0 0 32 32">
-          <rect x="3" y="6" width="26" height="23" rx="5" fill="#fffdf9" />
-          <path d="M3 13h26" stroke="#e8553d" strokeWidth="1.6" />
-          <path d="M6 27l7-8 4 4 3-3 6 7z" fill="#3c4f6e" />
-          <path d="M13 19l1.6 1.8-1.6.6-1.6-.6z" fill="#fff" />
-          <circle cx="22.5" cy="17.5" r="2.2" fill="#ffb37a" />
-          <rect x="9" y="3" width="3" height="7" rx="1.5" fill="#2a241d" />
-          <rect x="20" y="3" width="3" height="7" rx="1.5" fill="#2a241d" />
+          <rect x="4" y="7" width="24" height="21" rx="3.5" fill="#fffdf8" />
+          <path d="M4 13.5h24" stroke="#1f5a63" strokeWidth="1.8" />
+          <path d="M10 4v6M22 4v6" stroke="#efe7da" strokeWidth="2.4" strokeLinecap="round" />
+          <path d="M18.5 17.5v6.2a2.3 2.3 0 0 0 4.6 0v-7.4a3.6 3.6 0 0 0-7.2 0v6.4" fill="none" stroke="#e9a23b" strokeWidth="2.2" strokeLinecap="round" />
+          <path d="M8 18h6M8 22h5" stroke="#c9bda8" strokeWidth="1.8" strokeLinecap="round" />
         </svg>
       </div>
     ),

@@ -1,7 +1,7 @@
 /**
  * Make MyPaperDay yours: paper colours and the sample notes a first visit starts with.
  * Change values here and rebuild. Nothing else needs touching; the app needs no API keys.
- * (Month photos live in lib/photos.ts; the drawn fallback scenes in lib/scene.ts.)
+ * (Month photos live in lib/photos.ts; the paper tones shown while they load in lib/scene.ts.)
  */
 export const PAPER = {
   yellow: '#ffe47a',

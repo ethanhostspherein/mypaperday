@@ -10,7 +10,8 @@ import { shortDate } from '@/lib/dates';
 import { REPEAT_LABEL } from '@/lib/repeat';
 import { ease, t } from '@/lib/motion';
 
-const PIN_COLORS = ['#e8553d', '#3b82c4', '#3f8f5a', '#e3a21a', '#8a5bc4'];
+/** washi tape colours: teal, marigold, rose, sage, lilac */
+const PIN_COLORS = ['#1f5a63', '#e9a23b', '#d98b84', '#7fa58a', '#9c8ac0'];
 export const pinFor = (id: string) => PIN_COLORS[[...id].reduce((h, c) => h + c.charCodeAt(0), 0) % PIN_COLORS.length];
 
 /** What the board needs to move a note by hand (glides between layouts, settling in). */
@@ -47,7 +48,7 @@ export function PriorityBadge({ className }: { className?: string }) {
 }
 
 /**
- * One sticky note on the cork. Position comes from --x/--y (fractions of the free space);
+ * One sticky note taped to the desk. Position comes from --x/--y (fractions of the free space);
  * Motion's x/y carry everything temporary on top of that: the drag, glides between layouts,
  * and the arrow-key nudge. On drop the fractions are committed and x/y go back to 0 in the
  * same frame, so nothing jumps.
@@ -59,7 +60,7 @@ export function PinNote({
   spot: { x: number; y: number };
   order: number;
   grouped: boolean;
-  /** small screens: the cork is a wrapping grid, tap to edit, no position dragging */
+  /** small screens: the desk is a wrapping grid, tap to edit, no position dragging */
   flow: boolean;
   reduce: boolean;
   lifted: boolean;
@@ -107,7 +108,7 @@ export function PinNote({
     animate(y, 0, to);
   });
 
-  // pinned a moment ago: slapped onto the cork, then the pin goes in
+  // added a moment ago: laid on the desk, then the tape goes on
   useLayoutEffect(() => {
     if (!fresh || !el.current) return;
     if (reduce) {
@@ -122,7 +123,7 @@ export function PinNote({
     animate(scale, 1, o);
     animate(rotate, n.r, o);
     const pin = el.current.querySelector('.pin');
-    if (pin) animate(pin, { opacity: [0, 1], y: [-10, 0], scale: [1.7, 1] }, { duration: 0.22, delay: 0.2, ease: ease.out });
+    if (pin) animate(pin, { opacity: [0, 1], y: [-8, 0], scaleX: [1.25, 1] }, { duration: 0.24, delay: 0.2, ease: ease.out });
   }, [fresh]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const remember = (glide: boolean) => {
@@ -177,11 +178,11 @@ export function PinNote({
     remember(false);
     onPlace(n.id, to.x, to.y);
     if (reduce) { scale.jump(1); rotate.jump(n.r); return; }
-    // pressed back onto the cork: a small give, a slight counter-sway, then the pin goes in
+    // laid back on the desk: a small give, a slight counter-sway, then the tape is pressed down
     animate(scale, [scale.get(), 0.985, 1], { duration: 0.3, times: [0, 0.6, 1], ease: ease.out });
     animate(rotate, [n.r + t0, n.r - t0 * 0.3, n.r], { duration: 0.3, times: [0, 0.6, 1], ease: ease.out });
     const pin = el.current?.querySelector('.pin');
-    if (pin) animate(pin, { y: [-4, 0], scale: [1.25, 1] }, { duration: 0.18, delay: 0.14, ease: ease.out });
+    if (pin) animate(pin, { y: [-3, 0], scaleX: [1.1, 1] }, { duration: 0.18, delay: 0.14, ease: ease.out });
   };
 
   const key = (e: React.KeyboardEvent) => {

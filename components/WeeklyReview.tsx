@@ -134,7 +134,7 @@ export function WeeklyReview() {
       <style>{'@media print{@page{size:A4 portrait;margin:12mm}}'}</style>
 
       <nav aria-label="Review" className="mb-4 flex flex-wrap items-center gap-2 print:hidden">
-        <Link href="/week" onClick={() => select(keys[0] <= today && today <= keys[6] ? today : weekKey)}
+        <Link href="/diary" onClick={() => select(keys[0] <= today && today <= keys[6] ? today : weekKey)}
           className="mr-auto inline-flex min-h-10 items-center gap-1.5 rounded-[10px] px-2 text-sm font-medium text-mute no-underline transition-colors hover:text-ink">
           <ChevronLeft width={16} height={16} />Back to the week
         </Link>

@@ -18,7 +18,7 @@ type Spot = { x: number; y: number };
 type Label = { key: string; text: string; x: number; count: number };
 
 const EMPTY: Record<Filter, string> = {
-  All: 'The cork is empty. Pin a note with New note.',
+  All: 'The desk is clear. Tape a note here with Jot a note.',
   Open: 'Everything’s done. Nice.',
   Done: 'Nothing finished yet.',
   Undated: 'Every note has a date.',
@@ -53,13 +53,13 @@ function gridSpot(i: number, total: number) {
   const cols = Math.max(3, Math.min(8, Math.ceil(total / 3)));
   const rows = Math.max(2, Math.ceil(total / cols));
   const c = i % cols, r = Math.floor(i / cols);
-  // a little jitter so the board looks hand-pinned, not printed
+  // a little jitter so the desk looks hand-laid, not printed
   const jx = (((i * 37) % 7) - 3) / 400, jy = (((i * 53) % 5) - 2) / 200;
   const clamp = (v: number) => Math.min(1, Math.max(0, v));
   return { x: clamp((cols > 1 ? c / (cols - 1) : 0.5) + jx), y: clamp((rows > 1 ? Math.min(1, r / (rows - 1)) : 0.5) + jy) };
 }
 
-/** Small screens: the cork becomes a wrapping grid (layout is CSS; this only switches behaviour). */
+/** Small screens: the desk becomes a wrapping grid (layout is CSS; this only switches behaviour). */
 const FLOW = '(max-width: 700px)';
 function useFlow() {
   return useSyncExternalStore(
@@ -78,7 +78,7 @@ export function Pinboard() {
   const flow = useFlow();
   const reduce = !!useReducedMotion();
 
-  // every note on the cork, so a re-layout can glide each one from where it was
+  // every note on the desk, so a re-layout can glide each one from where it was
   const handles = useRef(new Map<string, NoteHandle>());
   const register = useCallback((id: string, h: NoteHandle | null) => { if (h) handles.current.set(id, h); else handles.current.delete(id); }, []);
   const before = useRef<Map<string, { left: number; top: number }> | null>(null);
@@ -92,7 +92,7 @@ export function Pinboard() {
   };
 
   // FLIP with Motion values: each note starts where it was and glides to its new spot, with a
-  // little motion blur for the trip; notes that weren't there settle onto the cork.
+  // little motion blur for the trip; notes that weren't there settle onto the desk.
   useLayoutEffect(() => {
     const first = before.current;
     before.current = null;
@@ -143,7 +143,7 @@ export function Pinboard() {
   return (
     <div>
       {/* one row on desktop; on phones each control group gets its own full-width row */}
-      <PageHeader title="Pinboard" count={shown.length}>
+      <PageHeader title="Desk" count={shown.length}>
         <Seg id="pin-filter" label="Filter notes" options={FILTERS} value={filter} className="whitespace-nowrap max-[700px]:w-full" onChange={f => { if (f === filter) return; snapshot(); setFilter(f); }} />
         <Seg id="pin-layout" label="Layout" options={VIEWS} value={view} className="whitespace-nowrap max-[700px]:w-full" onChange={v => { if (v === view) return; snapshot(); setView(v); }} />
         <div className="flex items-center gap-2 whitespace-nowrap max-[700px]:w-full">
@@ -153,17 +153,17 @@ export function Pinboard() {
               <SortIcon />By date
             </Button>
           )}
-          <Button variant="primary" className="ml-auto" onClick={() => newNote('')}><PlusIcon width={16} height={16} />New note</Button>
+          <Button variant="primary" className="ml-auto" onClick={() => newNote('')}><PlusIcon width={16} height={16} />Jot a note</Button>
         </div>
       </PageHeader>
 
       <div
         className={cx(
-          'cork relative h-[max(560px,calc(100dvh_-_210px))] overflow-hidden rounded-2xl border-[14px] border-cork-frame [--nw:clamp(128px,11.5vw,166px)]',
-          'shadow-[inset_0_0_0_2px_#00000026,inset_0_2px_30px_#0006,0_24px_50px_-24px_#0008]',
+          'kraft relative h-[max(560px,calc(100dvh_-_210px))] overflow-hidden rounded-[14px] pt-3 [--nw:clamp(128px,11.5vw,166px)]',
+          'shadow-[inset_0_1px_0_#ffffff40,inset_0_0_40px_#6b4a2026,0_18px_40px_-22px_#3c2d1999]',
           view === 'Timeline'
-            ? 'max-[700px]:h-[560px] max-[700px]:border-[10px]'
-            : 'touch-none max-[700px]:grid max-[700px]:h-auto max-[700px]:min-h-[420px] max-[700px]:touch-pan-y max-[700px]:grid-cols-[repeat(auto-fill,minmax(140px,1fr))] max-[700px]:content-start max-[700px]:gap-x-4 max-[700px]:gap-y-5 max-[700px]:border-[10px] max-[700px]:px-3 max-[700px]:py-5 max-[700px]:[--nw:auto]',
+            ? 'max-[700px]:h-[560px]'
+            : 'touch-none max-[700px]:grid max-[700px]:h-auto max-[700px]:min-h-[420px] max-[700px]:touch-pan-y max-[700px]:grid-cols-[repeat(auto-fill,minmax(140px,1fr))] max-[700px]:content-start max-[700px]:gap-x-4 max-[700px]:gap-y-6 max-[700px]:px-3 max-[700px]:py-5 max-[700px]:[--nw:auto]',
         )}
       >
         {view === 'Timeline' && <PinTimeline shown={shown} />}
@@ -175,12 +175,12 @@ export function Pinboard() {
             style={{ '--x': l.x, order: ordered.findIndex(n => layout.spots.get(n.id)?.x === l.x) * 2 } as React.CSSProperties}
             className={cx(
               'pointer-events-none absolute top-2.5 z-[1] flex w-(--nw) items-center whitespace-nowrap justify-center gap-1.5 left-[calc(16px_+_var(--x)_*_(100%_-_32px_-_var(--nw)))]',
-              'font-sans text-xs font-semibold uppercase tracking-[.04em] text-white [text-shadow:0_1px_3px_#0008]',
+              'font-sans text-xs font-semibold uppercase tracking-[.04em] text-[#3e372e]',
               'max-[700px]:static max-[700px]:col-span-full max-[700px]:-mb-1.5 max-[700px]:mt-1.5 max-[700px]:mx-0.5 max-[700px]:w-auto max-[700px]:justify-start',
             )}
           >
             {l.text}
-            {l.count ? <b className="rounded-full bg-black/25 px-[7px] text-[11px] tabular-nums [text-shadow:none]">{l.count}</b> : null}
+            {l.count ? <b className="rounded-full bg-black/10 px-[7px] text-[11px] tabular-nums">{l.count}</b> : null}
           </motion.span>
         ))}
         <AnimatePresence mode="popLayout" initial={false}>
@@ -209,7 +209,7 @@ export function Pinboard() {
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0, transition: { ...t.base, delay: 0.1 } }}
               exit={{ opacity: 0, transition: t.exit }}
-              className="absolute inset-0 m-0 grid place-items-center p-5 text-center font-hand text-[28px] font-bold text-white [text-shadow:0_2px_4px_#0006] max-[700px]:static max-[700px]:col-span-full"
+              className="absolute inset-0 m-0 grid place-items-center p-5 text-center font-hand text-[28px] font-bold text-[#3e372e] max-[700px]:static max-[700px]:col-span-full"
             >
               {EMPTY[filter]}
             </motion.p>
@@ -217,7 +217,7 @@ export function Pinboard() {
         </AnimatePresence>
       </div>
       <p className="mx-0.5 mb-0 mt-3 text-xs text-mute">
-        {view === 'Board' ? 'Drag notes anywhere on the cork, or focus one and use the arrow keys. Notes with a date also show on the calendar and in the diary.'
+        {view === 'Board' ? 'Drag notes anywhere on the desk, or focus one and use the arrow keys. Notes with a date also show on the calendar and in the diary.'
           : view === 'Grouped' ? 'Piled by when they’re due. Tap a note to edit it; switch to Board to move notes by hand.'
           : 'Scroll sideways through time. Repeating notes show as small chips on each day they fall.'}
       </p>

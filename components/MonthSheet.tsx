@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import {
-  animate, motion, useAnimate, useMotionValue, useReducedMotion, useTransform,
+  animate, motion, useAnimate, useMotionValue, useReducedMotion,
   type AnimationPlaybackControls, type MotionValue,
 } from 'motion/react';
 import { usePlanner } from './PlannerProvider';
@@ -16,44 +16,42 @@ import { useForecast, useHolidays } from '@/lib/daily';
 import { useJournal } from '@/lib/tracking';
 import { wmo } from '@/lib/wmo';
 import { DOW, MONTHS, WEEKDAYS, addDays, dateKey, dowIndex, pad, parseKey } from '@/lib/dates';
-import { SCENE_VIEWBOX, sceneSvg, tearOutline } from '@/lib/scene';
+import { paperFallback } from '@/lib/scene';
 import { PHOTO_SIZES } from '@/lib/photos';
 import { useMonthPhotos, type ShownPhoto } from '@/lib/monthPhoto';
 import { removeCustomPhoto, saveCustomPhoto } from '@/lib/customPhotos';
 import { ease, t } from '@/lib/motion';
 
 type Month = { y: number; m: number };
-type Pose = { x: number; y: number; rotate: number };
-type Falling = { id: number; month: Month; from?: Pose; lift?: number };
+type Falling = { id: number; month: Month; from?: number };
 
 const mkey = (mo: Month) => `${mo.y}-${mo.m}`;
 const shift = (mo: Month, step: number): Month => {
   const d = new Date(mo.y, mo.m + step, 1);
   return { y: d.getFullYear(), m: d.getMonth() };
 };
-/** The page pivots where the reel's page does: near its top-left ring. */
-const PIVOT = '10% 3%';
+/** A desk calendar page hinges on its spiral, along the top edge. */
+const HINGE = '50% 0%';
+const DEPTH = 1400;
 
 export function MonthSheet({ month, setMonth, onOpenDay }: { month: Month; setMonth: (m: Month) => void; onOpenDay: (cell: HTMLElement) => void }) {
   const { select, selected } = usePlanner();
   const reduce = useReducedMotion();
-  // Pages being torn off, drawn over the new month while they fall. Each has its own key,
-  // so quick presses send several pages down instead of swapping one mid-air.
+  // Pages flipping up over the spiral, drawn over the new month while they go. Each has its own key,
+  // so quick presses send several pages over instead of swapping one mid-air.
   const [falling, setFalling] = useState<Falling[]>([]);
-  // how the current page arrived: 1 revealed under a torn page, -1 re-hung from the binding
+  // how the current page arrived: 1 revealed under a flipped page, -1 flipped back down over the spiral
   const [dir, setDir] = useState<0 | 1 | -1>(0);
   // a page is lifted by hand: the next month is laid out underneath it
   const [turning, setTurning] = useState(false);
   const airborne = useRef(new Set<AnimationPlaybackControls>());
 
   // the lifted page, driven straight from the pointer
-  const x = useMotionValue(0), y = useMotionValue(0), rotate = useMotionValue(0);
+  const tilt = useMotionValue(0); // degrees the page is lifted up off the stand (negative = towards the spiral)
   const lift = useMotionValue(0); // 0 flat … 1 about to go
-  const fold = useMotionValue(0); // px of the bottom-right corner curled over
   const shade = useMotionValue(0); // shadow on the page underneath
-  const cut = useTransform(fold, f => (f > 0.5 ? `polygon(0 0,100% 0,100% calc(100% - ${f}px),calc(100% - ${f}px) 100%,0 100%)` : 'none'));
 
-  const go = (step: number, from?: Pose) => {
+  const go = (step: number, from?: number) => {
     const next = shift(month, step);
     setDir(step > 0 ? 1 : -1);
     if (reduce) {
@@ -62,7 +60,7 @@ export function MonthSheet({ month, setMonth, onOpenDay }: { month: Month; setMo
     } else if (step > 0) {
       // pages already in the air hurry out of the way
       airborne.current.forEach(c => { c.speed = 2.5; });
-      setFalling(f => [...f, { id: performance.now(), month, from, lift: from ? lift.get() : 0 }].slice(-3));
+      setFalling(f => [...f, { id: performance.now(), month, from }].slice(-3));
       if (!from) shade.set(1);
       animate(shade, 0, { duration: 0.56, ease: ease.out });
     }
@@ -77,7 +75,7 @@ export function MonthSheet({ month, setMonth, onOpenDay }: { month: Month; setMo
   const goRef = useRef(go);
   goRef.current = go;
 
-  // the pages either side are fetched ahead, so a tear reveals a finished photo
+  // the pages either side are fetched ahead, so a flip reveals a finished photo
   const photos = useMonthPhotos();
   useEffect(() => { photos.preload(month.m + 1); photos.preload(month.m - 1); }, [month.m]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -104,38 +102,33 @@ export function MonthSheet({ month, setMonth, onOpenDay }: { month: Month; setMo
 
   const pose = (dx: number, dy: number, w: number) => {
     const d = drag.current!;
-    const fwd = Math.max(0, -dx) + Math.max(0, dy) * 0.8;
-    const back = Math.max(0, dx) + Math.max(0, -dy) * 0.8;
+    // up (or, on a phone, left) lifts the page towards the spiral; down or right asks for the month before
+    const fwd = Math.max(0, -dy) + Math.max(0, -dx) * 0.7;
+    const back = Math.max(0, dy) + Math.max(0, dx) * 0.7;
     if (fwd >= back) {
-      // pulled left or down: the page peels off its rings, swinging clockwise from the top-left
-      const p = Math.min(1, fwd / (w * 0.85));
+      const p = Math.min(1, fwd / Math.min(520, w * 0.75));
       d.mode = 'next';
-      rotate.set(p * 20);
-      x.set(dx * 0.45);
-      y.set(Math.max(0, dy) * 0.45 + p * 50);
+      tilt.set(-p * 72);
       lift.set(p);
-      fold.set(p * Math.min(200, w * 0.28));
       shade.set(p);
     } else {
-      // pushed right or up: the page resists a little, then the previous month re-hangs on release
+      // the page sags towards you a little, then the previous month flips down over it on release
       d.mode = 'prev';
-      d.back = Math.min(1, back / (w * 0.6));
-      x.set(dx * 0.12);
-      y.set(Math.min(0, dy) * 0.12);
-      rotate.set(-d.back * 1.5);
-      lift.set(0); fold.set(0); shade.set(0);
+      d.back = Math.min(1, back / (w * 0.5));
+      tilt.set(d.back * 5);
+      lift.set(0); shade.set(0);
     }
   };
 
   const settle = () => {
     const token = ++settleToken.current;
-    settling.current = [x, y, rotate, lift, fold, shade].map(v => animate(v, 0, t.spring));
+    settling.current = [tilt, lift, shade].map(v => animate(v, 0, t.spring));
     Promise.all(settling.current.map(c => c.finished)).then(() => { if (token === settleToken.current && !drag.current) setTurning(false); });
   };
 
   const reset = () => {
     settling.current.forEach(c => c.stop());
-    [x, y, rotate, lift, fold].forEach(v => v.set(0));
+    [tilt, lift].forEach(v => v.set(0));
   };
 
   const onMove = (e: PointerEvent) => {
@@ -145,7 +138,7 @@ export function MonthSheet({ month, setMonth, onOpenDay }: { month: Month; setMo
     if (!d.active) {
       const dist = Math.hypot(dx, dy);
       if (d.touch && !d.corner) {
-        // on touch, a vertical swipe is a page scroll: only a clearly sideways one turns the page
+        // on touch, a vertical swipe on the photo is a page scroll: only a sideways one flips (the lift bar takes any direction)
         if (dist < 10) return;
         if (Math.abs(dy) >= Math.abs(dx)) return end();
       } else if (dist < 6) return;
@@ -179,16 +172,15 @@ export function MonthSheet({ month, setMonth, onOpenDay }: { month: Month; setMo
     const dt = Math.max(1, b.t - a.t);
     const vx = (b.x - a.x) / dt, vy = (b.y - a.y) / dt;
     if (d.mode === 'next') {
-      const flick = -vx + Math.max(0, vy) * 0.8;
+      const flick = -vy + Math.max(0, -vx) * 0.7;
       if (lift.get() > 0.33 || (flick > 0.5 && lift.get() > 0.04)) {
-        const from = { x: x.get(), y: y.get(), rotate: rotate.get() };
-        goRef.current(1, from);
+        goRef.current(1, tilt.get());
         reset();
         setTurning(false);
         return;
       }
     } else if (d.mode === 'prev') {
-      const flick = vx + Math.max(0, -vy) * 0.8;
+      const flick = vy + Math.max(0, vx) * 0.7;
       if (d.back > 0.45 || (flick > 0.5 && d.back > 0.05)) {
         reset();
         shade.set(0);
@@ -218,33 +210,34 @@ export function MonthSheet({ month, setMonth, onOpenDay }: { month: Month; setMo
   };
   useEffect(() => () => { end(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // a hint of the corner lifting when a mouse finds it
-  const cornerHover = (on: boolean) => {
+  // a hint of the page lifting when a mouse finds the lift bar
+  const barHover = (on: boolean) => {
     if (drag.current || turning) return;
-    animate(fold, on ? 16 : 0, t.quick);
+    animate(tilt, on ? -4 : 0, t.quick);
   };
 
   const next = shift(month, 1);
   return (
-    <div className="relative pt-4">
-      <div className="pointer-events-none absolute top-0 right-[4%] left-[4%] z-[8] flex justify-between" aria-hidden="true">
-        {Array.from({ length: 18 }, (_, i) => (
-          <i key={i} className="h-[30px] w-[7px] rounded-[5px] shadow-[0_3px_3px_#0004] [background:linear-gradient(90deg,#2e2a25,#9a9186_45%,#3a342d)]" />
+    <div className="relative pt-4 pb-3.5">
+      {/* the spiral: open wire loops through the top of every page */}
+      <div className="pointer-events-none absolute top-0 right-[7%] left-[7%] z-[10] flex justify-between" aria-hidden="true">
+        {Array.from({ length: 14 }, (_, i) => (
+          <i key={i} className="h-[28px] w-[10px] rounded-[6px] border-[2.5px] border-[#4f473c] bg-transparent shadow-[0_2px_2px_#0003] dark:border-[#b8ad9c]" />
         ))}
       </div>
       {/* One keyed list, so when a lifted page goes, the page laid out under it simply becomes
           the current one (same element: its photo doesn't fade in a second time). */}
       {[
         turning && (
-          <motion.div key={mkey(next)} className="absolute inset-x-0 top-4 z-0 [perspective:1600px]">
+          <motion.div key={mkey(next)} className="absolute inset-x-0 top-4 z-0">
             <Sheet month={next} role="under" shade={shade} arrival={0} />
           </motion.div>
         ),
         <motion.div
           key={mkey(month)}
           ref={page}
-          className="relative z-[1] [perspective:1600px]"
-          style={turning ? { x, y, rotate, transformOrigin: PIVOT } : undefined}
+          className="relative z-[1]"
+          style={turning ? { rotateX: tilt, transformOrigin: HINGE, transformPerspective: DEPTH } : undefined}
           onPointerDown={onPointerDown}
         >
           <Sheet
@@ -255,10 +248,8 @@ export function MonthSheet({ month, setMonth, onOpenDay }: { month: Month; setMo
             arrival={dir}
             shade={turning ? undefined : shade}
             lift={lift}
-            fold={fold}
-            cut={cut}
             turnable={!reduce}
-            onCornerHover={cornerHover}
+            onBarHover={barHover}
           />
         </motion.div>,
       ]}
@@ -271,46 +262,33 @@ export function MonthSheet({ month, setMonth, onOpenDay }: { month: Month; setMo
           onDone={() => setFalling(l => l.filter(x => x.id !== f.id))}
         />
       ))}
+      {/* the stand the calendar sits on */}
+      <div aria-hidden="true" className="absolute bottom-0 left-1/2 h-3.5 w-[72%] -translate-x-1/2 rounded-b-[10px] bg-[#5b5348] shadow-[0_8px_16px_-8px_#0007] dark:bg-[#4a4238]" />
     </div>
   );
 }
 
 /**
- * A torn-off page on its way to the floor. Ripped along a ragged edge just under the ring holes,
- * it swings clockwise from its top-left and falls off the desk, with a touch of motion blur while
- * it's quickest. Timed off the reel: 950ms. A page let go by hand carries on from where it was.
+ * A page flipping up over the spiral to show the next month. It swings on its top edge towards
+ * you and over, darkening as it turns away from the light. A page let go by hand carries on from
+ * the angle it was at.
  */
 function FallingSheet({ f, reduce, airborne, onDone }: { f: Falling; reduce: boolean; airborne: Set<AnimationPlaybackControls>; onDone: () => void }) {
   const [scope, run] = useAnimate();
   useEffect(() => {
     const el = scope.current as HTMLElement;
-    const bend = el.querySelector('[data-bend]')!;
+    const dim = el.querySelector('[data-bend]')!;
     let all: AnimationPlaybackControls[];
     if (reduce) {
       all = [run(el, { opacity: [1, 0] }, { duration: 0.2, ease: ease.in })];
-    } else if (f.from) {
-      const { x, y, rotate } = f.from;
-      const fall = innerHeight * 1.18;
-      const o = { duration: 0.68, times: [0, 0.42, 1], ease: [[0.4, 0, 0.7, 0.6], ease.gravity] as const };
-      all = [
-        run(el, {
-          x: [x, x - 34, x - 150], y: [y, y + 150, fall], rotate: [rotate, Math.max(rotate + 10, 30), 44],
-          filter: ['blur(0.3px)', 'blur(0.6px)', 'blur(1.2px)'],
-        }, { ...o, ease: [...o.ease] }),
-        run(bend, { opacity: [f.lift ?? 0, 1] }, { duration: 0.25 }),
-      ];
     } else {
-      const fall = innerHeight * 1.18;
-      const o = {
-        duration: 0.95, times: [0, 0.18, 0.44, 0.7, 1],
-        ease: [[0.45, 0, 0.6, 1], [0.3, 0.1, 0.5, 1], [0.4, 0, 0.7, 0.6], [...ease.gravity]] as [number, number, number, number][],
-      };
+      const from = f.from ?? 0;
+      const left = 1 - Math.min(1, -from / 100); // how much of the turn is still to go
+      const duration = 0.32 + 0.36 * left;
       all = [
-        run(el, {
-          x: [0, 10, -6, -40, -150], y: [0, 12, 60, 190, fall], rotate: [0, 7, 18, 30, 44],
-          filter: ['blur(0px)', 'blur(0.7px)', 'blur(0.4px)', 'blur(0.6px)', 'blur(1.2px)'],
-        }, o),
-        run(bend, { opacity: [0, 1, 1] }, { duration: 0.95, times: [0, 0.3, 1] }),
+        run(el, { rotateX: [from, -100], y: [0, -18] }, { duration, ease: [0.45, 0, 0.55, 1] }),
+        run(el, { opacity: [1, 1, 0] }, { duration, times: [0, 0.72, 1] }),
+        run(dim, { opacity: [Math.min(1, -from / 70), 1] }, { duration }),
       ];
     }
     all.forEach(c => airborne.add(c));
@@ -322,12 +300,12 @@ function FallingSheet({ f, reduce, airborne, onDone }: { f: Falling; reduce: boo
   return (
     <motion.div
       ref={scope}
-      className="pointer-events-none absolute inset-x-0 top-4 z-[9] will-change-[transform,filter]"
+      className="pointer-events-none absolute inset-x-0 top-4 z-[9] will-change-transform"
       // starts exactly where the hand let go (or flat), before the first animation frame
-      style={{ transformOrigin: PIVOT, clipPath: reduce ? undefined : tearOutline(f.month.y * 12 + f.month.m), x: f.from?.x ?? 0, y: f.from?.y ?? 0, rotate: f.from?.rotate ?? 0 }}
+      style={{ transformOrigin: HINGE, transformPerspective: DEPTH, rotateX: f.from ?? 0 }}
     >
       <Sheet month={f.month} role="falling" arrival={0} />
-      <div data-bend className="absolute inset-0 rounded-2xl opacity-0 [background:linear-gradient(160deg,#0000_40%,#00000024)]" />
+      <div data-bend className="absolute inset-0 rounded-2xl opacity-0 [background:linear-gradient(#00000014,#00000038)]" />
     </motion.div>
   );
 }
@@ -358,15 +336,15 @@ function MonthPhotoImg({ photo }: { photo: ShownPhoto }) {
 }
 
 const SCRIM = {
-  dark: "after:[background:linear-gradient(100deg,#0b141c99_0%,#0b141c40_38%,#0b141c00_62%),linear-gradient(#0000_60%,#0b141c33)]",
-  light: "after:[background:linear-gradient(100deg,#0b141cb0_0%,#0b141c55_40%,#0b141c00_66%),linear-gradient(#0000_55%,#0b141c40)]",
+  dark: "after:[background:linear-gradient(#0000_55%,#0b141c55)]",
+  light: "after:[background:linear-gradient(#0000_50%,#0b141c66)]",
 };
 const CREDIT = 'text-[11px] text-[#ffffffd0] no-underline [text-shadow:0_1px_4px_#0009] hover:text-white hover:underline';
 
-function Sheet({ month, role, go, onOpenDay, arrival, shade, lift, fold, cut, turnable, onCornerHover }: {
+function Sheet({ month, role, go, onOpenDay, arrival, shade, lift, turnable, onBarHover }: {
   month: Month; role: 'current' | 'under' | 'falling'; go?: (n: number) => void; onOpenDay?: (cell: HTMLElement) => void;
-  arrival: 0 | 1 | -1; shade?: MotionValue<number>; lift?: MotionValue<number>; fold?: MotionValue<number>;
-  cut?: MotionValue<string>; turnable?: boolean; onCornerHover?: (on: boolean) => void;
+  arrival: 0 | 1 | -1; shade?: MotionValue<number>; lift?: MotionValue<number>;
+  turnable?: boolean; onBarHover?: (on: boolean) => void;
 }) {
   const { notesOn, priorityOn, today, selected, select, notes, updateNote, showToast } = usePlanner();
   const reduce = useReducedMotion();
@@ -434,52 +412,51 @@ function Sheet({ month, role, go, onOpenDay, arrival, shade, lift, fold, cut, tu
   return (
     <motion.section
       className={cx(
-        'relative origin-[50%_0] overflow-hidden rounded-2xl bg-paper shadow-card',
-        // the ring holes punched along the top of the pad
-        "before:pointer-events-none before:absolute before:top-[9px] before:right-[4%] before:left-[4%] before:z-[5] before:h-2 before:content-[''] before:[background:radial-gradient(circle_at_3.5px_4px,#00000055_3px,transparent_3.6px)_0_0/calc(100%/17)_8px_repeat-x]",
+        'relative origin-[50%_0] overflow-hidden rounded-[8px_8px_14px_14px] bg-paper shadow-[0_1px_0_var(--line),0_16px_32px_-14px_#3c2d1966]',
+        // the punched holes the spiral runs through
+        "before:pointer-events-none before:absolute before:top-[8px] before:right-[7%] before:left-[7%] before:z-[5] before:h-2 before:content-[''] before:[background:radial-gradient(circle_at_5px_4px,#00000050_3px,transparent_3.6px)_0_0/calc(100%/13.6)_8px_repeat-x]",
       )}
-      // going back: the previous page swings down over the rings and re-hangs
-      initial={rehang ? { rotateX: -82 } : arrived && reduce ? { opacity: 0 } : false}
-      animate={rehang ? { rotateX: [-82, 3, 0] } : { opacity: 1 }}
-      transition={{ rotateX: { duration: 0.44, times: [0, 0.7, 1], ease: ease.out }, opacity: { duration: 0.14, ease: 'easeOut' } }}
-      style={cut && live ? { clipPath: cut } : undefined}
+      // going back: the previous page flips down over the spiral onto the stand
+      initial={rehang ? { rotateX: -100, opacity: 0 } : arrived && reduce ? { opacity: 0 } : false}
+      animate={rehang ? { rotateX: [-100, 4, 0], opacity: [0, 1, 1] } : { opacity: 1 }}
+      transition={rehang ? { duration: 0.5, times: [0, 0.72, 1], ease: ease.out } : { opacity: { duration: 0.14, ease: 'easeOut' } }}
+      style={rehang ? { transformPerspective: DEPTH } : undefined}
       inert={inert}
       aria-hidden={inert || undefined}
     >
       <div
         data-turn={turnable ? 'strip' : undefined}
         className={cx(
-          'group/scene relative h-[clamp(190px,27vw,290px)] overflow-hidden bg-[#c9d3da] select-none',
-          // a scrim so the month name reads on any photo; a little heavier on bright, snowy frames
+          'group/scene relative h-[clamp(190px,27vw,290px)] overflow-hidden select-none',
+          // a soft scrim at the foot so the photo credit reads on bright frames
           "after:pointer-events-none after:absolute after:inset-0 after:z-[1] after:content-['']",
           SCRIM[photo.tone],
           turnable && 'cursor-grab touch-pan-y active:cursor-grabbing',
         )}
       >
-        {/* the drawn scene sits underneath: it shows while the photo loads, and offline */}
-        <svg className="absolute inset-0 block size-full" viewBox={SCENE_VIEWBOX} preserveAspectRatio="xMidYMax slice" aria-hidden="true" dangerouslySetInnerHTML={{ __html: sceneSvg(y, m) }} />
+        {/* plain paper tones underneath: they show while the photo loads, and offline */}
+        <div className="absolute inset-0" aria-hidden="true" style={{ background: paperFallback(m) }} />
         {/* keyed: a new photo fades in rather than swapping under the old one */}
         <MonthPhotoImg key={photo.key} photo={photo} />
         {live && todaySky && (todaySky.label?.startsWith('Preview') || today.startsWith(`${y}-${pad(m + 1)}`)) && <WeatherSky kind={todaySky.kind} wind={todaySky.wind} />}
-        <div className="absolute top-[34px] right-[18px] left-[26px] z-[2] flex items-start gap-2.5 text-white [text-shadow:0_1px_14px_#0006] max-[640px]:top-[22px] max-[640px]:left-4">
-          <div>
-            <span className="block text-sm font-semibold opacity-85">{y}</span>
-            <h2 className="mt-0 mb-2.5 text-[clamp(38px,5.6vw,62px)] leading-none font-extrabold tracking-[-.03em]">{MONTHS[m]}</h2>
-            <span className="inline-block rounded-full border border-[#ffffff40] bg-[#ffffff26] px-[11px] py-[3px] text-xs font-semibold backdrop-blur-[8px] [text-shadow:none]">
-              {monthCount} {monthCount === 1 ? 'note' : 'notes'} pinned
-            </span>
+        <div className="absolute bottom-4 left-[22px] z-[2] max-w-[calc(100%-44px)] rounded-[6px] bg-[#fffdf8ec] px-4 pt-2 pb-2.5 text-[#2a2620] shadow-[0_6px_18px_-8px_#0006] max-[640px]:bottom-3 max-[640px]:left-3.5 max-[640px]:px-3">
+          <h2 className="m-0 font-serif text-[clamp(30px,4.2vw,44px)] leading-none font-bold">{MONTHS[m]}</h2>
+          <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] font-medium text-[#6a6155]">
+            <span>{y} · {monthCount} {monthCount === 1 ? 'note' : 'notes'} this month</span>
             {live && todaySky?.temp != null && todaySky.code != null && today.startsWith(`${y}-${pad(m + 1)}`) && (
               <SkyPill temp={todaySky.temp} code={todaySky.code} place={todaySky.place} />
             )}
-          </div>
+          </span>
+        </div>
+        <div className="absolute top-[30px] right-[18px] z-[2] flex max-[640px]:top-[24px] max-[640px]:right-3">
           {go && (
             <div className="ml-auto flex gap-1.5">
               <NavBtn onClick={() => go(-1)} label="Previous month"><ChevronLeft width={20} height={20} /></NavBtn>
-              <NavBtn onClick={() => go(1)} label="Next month, tear off this page"><ChevronRight width={20} height={20} /></NavBtn>
+              <NavBtn onClick={() => go(1)} label="Next month"><ChevronRight width={20} height={20} /></NavBtn>
             </div>
           )}
         </div>
-        <div className="absolute right-2.5 bottom-[7px] z-[2] flex items-center gap-1.5">
+        <div className="absolute right-2.5 bottom-[7px] z-[2] flex items-center gap-1.5 max-[640px]:top-[76px] max-[640px]:bottom-auto">
           {photo.by && (
             <a className={CREDIT} href="https://unsplash.com/?utm_source=mypaperday&utm_medium=referral" target="_blank" rel="noopener noreferrer" tabIndex={inert ? -1 : undefined}>
               Photo: {photo.by} · Unsplash
@@ -572,7 +549,7 @@ function Sheet({ month, role, go, onOpenDay, arrival, shade, lift, fold, cut, tu
                   onClick={e => { select(k); onOpenDay?.(e.currentTarget); }}
                 >
                   <span aria-hidden="true" className="flex min-w-0 items-start gap-1">
-                    <b className={cx('relative grid size-[26px] flex-none place-items-center rounded-full text-sm font-semibold', isToday && 'bg-acc-strong text-white')}>
+                    <b className={cx('relative grid size-[26px] flex-none place-items-center rounded-full text-sm font-semibold', isToday && 'bg-gold text-gold-ink')}>
                       {date}
                       {/* phones: a dot by the number stands in for the holiday's name */}
                       {hol && <i className={cx('absolute -top-px -right-px hidden size-1.5 rounded-full ring-2 ring-paper max-[640px]:block', hol.public ? 'bg-acc' : 'bg-mute')} />}
@@ -605,31 +582,28 @@ function Sheet({ month, role, go, onOpenDay, arrival, shade, lift, fold, cut, tu
         ))}
       </div>
 
-      {/* lifting by hand: the paper's bottom edge and its corner can be taken hold of */}
-      {turnable && live && (
-        <>
-          <div data-turn="edge" aria-hidden="true" className="absolute inset-x-0 bottom-0 z-[3] h-3 cursor-grab touch-pan-y active:cursor-grabbing" />
-          <div
-            data-turn="corner"
-            aria-hidden="true"
-            title="Drag to turn the page"
-            className="absolute right-0 bottom-0 z-[4] size-12 cursor-grab touch-none active:cursor-grabbing"
-            onPointerEnter={e => { if (e.pointerType === 'mouse') onCornerHover?.(true); }}
-            onPointerLeave={e => { if (e.pointerType === 'mouse') onCornerHover?.(false); }}
-          />
-        </>
+      {/* the lift bar: take hold of the page's foot and lift it up over the spiral, or just press */}
+      {(live || role === 'under') && (
+        <div
+          data-turn={turnable && live ? 'corner' : undefined}
+          className={cx('flex justify-center border-t border-line py-1.5', turnable && live && 'cursor-grab touch-none active:cursor-grabbing')}
+          onPointerEnter={e => { if (e.pointerType === 'mouse') onBarHover?.(true); }}
+          onPointerLeave={e => { if (e.pointerType === 'mouse') onBarHover?.(false); }}
+        >
+          <button
+            type="button"
+            tabIndex={live ? undefined : -1}
+            onClick={() => go?.(1)}
+            className="inline-flex min-h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold text-acc-strong transition-colors duration-150 hover:bg-soft"
+          >
+            <ChevronRight width={16} height={16} className="-rotate-90" />
+            {turnable ? 'Lift the page to flip to' : 'Flip to'} {MONTHS[(m + 1) % 12]}
+          </button>
+        </div>
       )}
       {lift && live && (
-        <>
-          {/* the lifted page bends: shading across it and a sheen on the curve */}
-          <motion.div aria-hidden="true" style={{ opacity: lift }} className="pointer-events-none absolute inset-0 z-[6] [background:linear-gradient(160deg,#0000_40%,#00000024),linear-gradient(115deg,#ffffff30,#fff0_35%)]" />
-          {/* the corner curls over, showing the back of the paper */}
-          <motion.div
-            aria-hidden="true"
-            style={{ width: fold, height: fold }}
-            className="pointer-events-none absolute right-0 bottom-0 z-[7] drop-shadow-[-3px_-3px_5px_#0003] [clip-path:polygon(0_0,100%_0,0_100%)] [background:linear-gradient(135deg,color-mix(in_srgb,var(--paper)_80%,#000)_0%,color-mix(in_srgb,var(--paper)_94%,#fff)_45%,var(--paper)_100%)]"
-          />
-        </>
+        // the lifted page tips away from the light: darker towards its foot
+        <motion.div aria-hidden="true" style={{ opacity: lift }} className="pointer-events-none absolute inset-0 z-[6] [background:linear-gradient(#0000_20%,#0000002e),linear-gradient(#ffffff26,#fff0_30%)]" />
       )}
       {/* the page underneath catches the shadow of the one lifting off it */}
       {shade && <motion.div aria-hidden="true" style={{ opacity: shade }} className="pointer-events-none absolute inset-0 z-[6] bg-[linear-gradient(#00000030,#0000_60%)]" />}
@@ -668,10 +642,10 @@ function PhotoBtn({ onClick, children }: { onClick: () => void; children: React.
   );
 }
 
-/** today's weather, frosted, beside the notes count */
+/** today's weather, on the month slip beside the notes count */
 function SkyPill({ temp, code, place }: { temp: number; code: number; place?: string }) {
   return (
-    <span className="ml-1.5 inline-flex items-center gap-1.5 rounded-full border border-[#ffffff40] bg-[#ffffff26] px-[11px] py-[3px] text-xs font-semibold backdrop-blur-[8px] [text-shadow:none] tabular-nums">
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#efe7da] px-2.5 py-px text-xs font-semibold text-[#2a2620] tabular-nums">
       <WeatherIcon code={code} size={14} />{temp}°{place && <span className="font-medium opacity-85 max-[640px]:hidden">{place}</span>}
     </span>
   );

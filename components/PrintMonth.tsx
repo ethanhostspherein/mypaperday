@@ -63,7 +63,7 @@ export function PrintMonth() {
             const list = ready ? notesOn(k) : [];
             return (
               <div key={i} className={cell}>
-                <b className={cx('text-[13px] font-bold', k === today && 'rounded-full bg-[#c63f1f] px-1.5 text-white')}>{d}</b>
+                <b className={cx('text-[13px] font-bold', k === today && 'rounded-full bg-[#1f5a63] px-1.5 text-white')}>{d}</b>
                 <ul className="m-0 mt-[3px] grid list-none gap-0.5 p-0">
                   {list.slice(0, 4).map(n => (
                     <li key={n.id + k} className={cx('truncate rounded-[3px] px-1 py-px font-hand text-[13px] leading-[1.15] text-[#2a241d]', NOTE_BG[n.color], n.done && 'line-through opacity-60')}>

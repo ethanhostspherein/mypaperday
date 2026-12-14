@@ -151,7 +151,7 @@ export function PinTimeline({ shown }: { shown: Note[] }) {
               >
                 {wk && <span aria-hidden="true" className={cx('absolute bg-black/[.06]', busy ? 'inset-y-0 inset-x-1.5 rounded-[10px]' : 'inset-0')} />}
                 {/* today: a coral post driven through the cord, and a line behind the notes */}
-                {now && <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-1/2 -ml-px w-0.5 [background:linear-gradient(#ec5a3a00,#ec5a3acc_18%,#ec5a3acc_82%,#ec5a3a00)]" />}
+                {now && <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-1/2 -ml-px w-0.5 [background:linear-gradient(#1f5a6300,#1f5a63cc_18%,#1f5a63cc_82%,#1f5a6300)]" />}
                 {first && (
                   <b className="absolute left-1.5 top-4 z-[1] whitespace-nowrap font-sans text-[22px] font-extrabold leading-none tracking-[-.02em] text-white [text-shadow:0_1px_4px_#0007]">
                     {MONTHS[c.d.getMonth()]} {c.d.getFullYear() !== parseKey(today).getFullYear() ? c.d.getFullYear() : ''}
@@ -163,11 +163,11 @@ export function PinTimeline({ shown }: { shown: Note[] }) {
                 </div>
                 <motion.i
                   aria-hidden="true"
-                  animate={now && !reduce ? { boxShadow: ['0 0 0 4px #ec5a3a40, 0 1px 3px #0006', '0 0 0 10px #ec5a3a00, 0 1px 3px #0006', '0 0 0 4px #ec5a3a40, 0 1px 3px #0006'] } : undefined}
+                  animate={now && !reduce ? { boxShadow: ['0 0 0 4px #1f5a6340, 0 1px 3px #0006', '0 0 0 10px #1f5a6300, 0 1px 3px #0006', '0 0 0 4px #1f5a6340, 0 1px 3px #0006'] } : undefined}
                   transition={{ duration: 1.6, delay: 0.6, repeat: 1, ease: ease.out }}
                   className={cx(
                     'absolute top-(--axis) block rounded-full',
-                    now ? '-mt-2 size-4 bg-acc shadow-[0_0_0_4px_#ec5a3a40,0_1px_3px_#0006]'
+                    now ? '-mt-2 size-4 bg-acc shadow-[0_0_0_4px_#1f5a6340,0_1px_3px_#0006]'
                       : busy ? '-mt-[7px] size-3.5 bg-white shadow-[0_0_0_3px_#00000026,0_1px_3px_#0006]'
                       : '-mt-[5px] size-2.5 bg-white shadow-[0_1px_3px_#0006]',
                   )}
@@ -223,7 +223,7 @@ export function PinTimeline({ shown }: { shown: Note[] }) {
                             'relative grid min-h-[104px] grid-cols-[1fr_auto] gap-x-1.5 gap-y-1 px-2.5 pb-2.5 pt-5 text-note-ink transition-shadow duration-200 ease-out',
                             'after:absolute after:bottom-0 after:right-0 after:size-5 after:content-[""] after:[background:linear-gradient(135deg,transparent_50%,#0000001a_50%)]',
                             overdue
-                              ? 'shadow-[0_0_0_2px_#c63f1f99,2px_12px_16px_-8px_#0008] hover:shadow-[0_0_0_2px_#c63f1f99,4px_18px_22px_-8px_#0009]'
+                              ? 'shadow-[0_0_0_2px_#1f5a6399,2px_12px_16px_-8px_#0008] hover:shadow-[0_0_0_2px_#1f5a6399,4px_18px_22px_-8px_#0009]'
                               : 'shadow-[0_1px_1px_#0002,2px_12px_16px_-8px_#0008] hover:shadow-[0_1px_1px_#0002,4px_18px_22px_-8px_#0009]',
                             NOTE_BG[note.color],
                           )}

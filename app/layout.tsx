@@ -1,31 +1,32 @@
 import { PREFS_BOOT } from '@/lib/prefs';
 import type { Metadata, Viewport } from 'next';
-import { Caveat, Inter } from 'next/font/google';
+import { Figtree, Fraunces, Kalam } from 'next/font/google';
 import './globals.css';
 import { PlannerProvider } from '@/components/PlannerProvider';
 import { Header } from '@/components/Header';
 import { NoteDialog } from '@/components/NoteDialog';
 import { MotionRoot } from '@/components/MotionRoot';
 
-const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
-const caveat = Caveat({ subsets: ['latin'], weight: ['500', '600', '700'], variable: '--font-caveat' });
+const figtree = Figtree({ subsets: ['latin'], variable: '--font-figtree' });
+const fraunces = Fraunces({ subsets: ['latin'], weight: ['500', '700'], variable: '--font-fraunces' });
+const kalam = Kalam({ subsets: ['latin', 'devanagari'], weight: ['400', '700'], variable: '--font-kalam' });
 
 export const metadata: Metadata = {
   title: 'MyPaperDay – Daily Planner & Calendar',
-  description: 'Your day, pinned on paper. A tear-off calendar, weekly diary, cork pinboard, focus timer and a morning briefing with weather and news. Free, no sign-up.',
+  description: 'Your day, kept on paper. A photo desk calendar, week diary, notes desk, hourglass focus timer and a Today page with check-in, routines, weather and news. Free, no sign-up.',
   icons: { icon: '/icons/192', apple: '/icons/180' },
   appleWebApp: { capable: true, title: 'MyPaperDay', statusBarStyle: 'default' },
 };
 
 export const viewport: Viewport = {
-  themeColor: '#e8553d',
+  themeColor: '#1f5a63',
   width: 'device-width',
   initialScale: 1,
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning className={`${inter.variable} ${caveat.variable}`}>
+    <html lang="en" suppressHydrationWarning className={`${figtree.variable} ${fraunces.variable} ${kalam.variable}`}>
       <head>
         {/* a saved Light/Dark choice applies before first paint */}
         <script dangerouslySetInnerHTML={{ __html: PREFS_BOOT }} />

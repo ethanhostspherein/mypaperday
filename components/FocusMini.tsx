@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePlanner } from './PlannerProvider';
-import { PauseIcon, PlayIcon, TomatoTimer } from './Icons';
+import { PauseIcon, PlayIcon, HourglassMark } from './Icons';
 import { Card } from './ui';
 import { fmtTimer } from '@/lib/dates';
 
@@ -11,7 +11,7 @@ export function FocusMini() {
   const task = notes.find(n => n.id === timer.taskId)?.text;
   return (
     <Card className="flex items-center gap-3.5">
-      <Link href="/focus" aria-label="Open focus timer" className="block leading-[0]"><TomatoTimer size={52} /></Link>
+      <Link href="/focus" aria-label="Open focus timer" className="block leading-[0]"><HourglassMark size={52} /></Link>
       <div className="min-w-0">
         <small className="block max-w-[160px] truncate text-[13px] text-mute">{task ? task : 'Focus timer'}</small>
         <div className="text-[32px] leading-[1.05] font-extrabold tracking-[-.03em] tabular-nums">{fmtTimer(timer.left)}</div>

@@ -21,16 +21,19 @@
   --color-note-mute: var(--note-mute);
   --color-cover: var(--cover);
   --color-ring: var(--ring);
-  --color-cork: #c4935f;
-  --color-cork-frame: #8b5f37;
+  --color-cork: #cdb894;
+  --color-cork-frame: #9c8460;
+  --color-gold: var(--gold);
+  --color-gold-ink: var(--gold-ink);
   --color-note-yellow: var(--yellow);
   --color-note-pink: var(--pink);
   --color-note-blue: var(--blue);
   --color-note-green: var(--green);
   --color-note-orange: var(--orange);
 
-  --font-sans: var(--font-inter), system-ui, sans-serif;
-  --font-hand: var(--font-caveat), 'Segoe Print', cursive;
+  --font-sans: var(--font-figtree), system-ui, sans-serif;
+  --font-hand: var(--font-kalam), 'Segoe Print', cursive;
+  --font-serif: var(--font-fraunces), Georgia, serif;
 
   --shadow-card: 0 1px 2px #0000000a, 0 8px 24px -14px #00000033;
   --shadow-card-hover: 0 2px 4px #0000000d, 0 16px 32px -14px #00000040;

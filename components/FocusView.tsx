@@ -11,7 +11,7 @@ import { Ambient, SOUNDS, loadSoundPrefs, saveSoundPrefs, type SoundKind, type S
 import { FocusStats } from './FocusStats';
 import { FocusTaskPicker } from './FocusTaskPicker';
 
-const PRESETS = [15, 25, 30, 45, 60];
+const PRESETS = [15, 25, 30, 45, 60, 90];
 /** done: the big time blinks twice, like a ringing clock */
 const RANG = { opacity: [1, 0.45, 1, 0.45, 1, 1], transition: { duration: 1.6, times: [0, 0.15, 0.3, 0.45, 0.6, 1], ease: ease.out } };
 const STILL = { opacity: 1, transition: t.quick };
@@ -21,7 +21,7 @@ export function FocusView() {
   if (!ready) return <div className="min-h-[70vh]" />;
 
   const task = notes.find(n => n.id === timer.taskId);
-  const label = timer.running ? 'Pause' : timer.left > 0 && timer.left < timer.len ? 'Resume focus' : 'Start focus';
+  const label = timer.running ? 'Pause' : timer.left > 0 && timer.left < timer.len ? 'Resume' : 'Turn it over';
   const todayMins = sessions.filter(s => new Date(s.at).toDateString() === new Date().toDateString()).reduce((a, s) => a + s.minutes, 0);
   const rang = timer.left === 0;
 
@@ -30,12 +30,12 @@ export function FocusView() {
       <div className="grid justify-items-center gap-2.5">
         <Dial />
         <p className="m-0 min-h-5 text-[13px] text-mute">
-          {timer.running ? 'Ticking. Pause to adjust the time.' : rang ? `Done. ${Math.round(timer.len / 60)} min logged.` : 'Turn the dial to set the time'}
+          {timer.running ? 'The sand is running. Pause to change the length.' : rang ? `Done. ${Math.round(timer.len / 60)} min logged.` : 'Pick a length, then turn the hourglass over'}
         </p>
       </div>
       <div className="grid content-center gap-4">
         <Card className="p-[26px]">
-          <h1 className="m-0 text-lg font-semibold">Focus timer</h1>
+          <h1 className="m-0 text-xl font-bold">Focus</h1>
           <motion.div
             aria-live="off"
             initial={false}
@@ -47,7 +47,7 @@ export function FocusView() {
           >
             {fmtTimer(timer.left)}
           </motion.div>
-          <div className="mb-[18px] grid grid-cols-5 gap-1.5" role="group" aria-label="Length">
+          <div className="mb-[18px] grid grid-cols-6 gap-1.5 max-[420px]:grid-cols-3" role="group" aria-label="Length">
             {PRESETS.map(p => {
               const on = timer.len === p * 60;
               return (
@@ -191,137 +191,105 @@ function SoundControl({ running }: { running: boolean }) {
   );
 }
 
-const TICKS = Array.from({ length: 60 }, (_, i) => {
-  const a = (-i * 6 * Math.PI) / 180, big = i % 5 === 0, r1 = 166, r2 = big ? 148 : 156;
-  return { big, x1: 200 + r1 * Math.sin(a), y1: 200 - r1 * Math.cos(a), x2: 200 + r2 * Math.sin(a), y2: 200 - r2 * Math.cos(a) };
-});
-const NUMBERS = Array.from({ length: 12 }, (_, i) => {
-  const a = (-i * 30 * Math.PI) / 180;
-  return { n: i * 5, x: 200 + 128 * Math.sin(a), y: 200 - 128 * Math.cos(a) };
-});
+const GLASS = 'M86 44C86 124 190 162 190 200C190 238 86 276 86 356H314C314 276 210 238 210 200C210 162 314 124 314 44Z';
+const BULB = 148; // px of sand height a full bulb holds
 
-/** A wind-up kitchen timer: numbers run anticlockwise, the face turns so the time left sits under the pointer. */
+/**
+ * An hourglass. Before a session the sand lies in the bottom bulb; "Turn it over" swings the glass
+ * half a turn, and the sand runs from the top bulb into the bottom one as the time goes.
+ * Arrow keys (or the length buttons) set the time while it isn't running.
+ */
 function Dial() {
-  const { timer, setTimerLength } = usePlanner();
+  const { timer, setTimerLength, toggleTimer } = usePlanner();
   const reduce = useReducedMotion();
-  const ref = useRef<SVGSVGElement>(null);
-  const pointer = useRef<SVGPathElement>(null);
   const [shell, animateShell] = useAnimate<HTMLDivElement>();
-  const turning = useRef<{ startAngle: number; startMin: number } | null>(null);
-  const [grabbed, setGrabbed] = useState(false);
+  const turn = useMotionValue(0);
 
-  // One angle turns the face; the numbers turn back by the same amount so they stay upright.
-  const target = (timer.left / 60) * 6;
-  const rot = useMotionValue(target);
-  const upright = useTransform(rot, v => -v);
+  // how much sand is still up top: idle and finished glasses have it all at the bottom
+  const fresh = !timer.running && timer.left === timer.len;
+  const top = fresh || timer.left === 0 ? 0 : timer.left / timer.len;
+  const shown = useMotionValue(top);
   useEffect(() => {
-    // while turning, the face follows the finger 1:1 (set in move)
-    if (grabbed) return;
-    if (reduce) { rot.jump(target); return; }
-    // running: ticks down linearly between the 250ms updates; set by presets/keys/release: a knob's short settle
-    const c = timer.running
-      ? animate(rot, target, { duration: 0.25, ease: 'linear' })
-      : animate(rot, target, { type: 'spring', bounce: 0.25, duration: 0.5 });
+    if (reduce) { shown.jump(top); return; }
+    const c = animate(shown, top, timer.running ? { duration: 0.25, ease: 'linear' } : t.base);
     return () => c.stop();
-  }, [target, timer.running, grabbed, reduce, rot]);
+  }, [top, timer.running, reduce, shown]);
+  const topY = useTransform(shown, f => 196 - BULB * f);
+  const topH = useTransform(shown, f => BULB * f);
+  const botY = useTransform(shown, f => 356 - BULB * (1 - f));
+  const botH = useTransform(shown, f => BULB * (1 - f));
+  const mound = useTransform(shown, f => { const y = 356 - BULB * (1 - f); return `M120 ${y}Q200 ${y - 22} 280 ${y}Z`; });
 
-  // When a session runs out, the timer rings: a short bell-like shake of the whole dial.
-  const wasRunning = useRef(false);
+  // starting from a fresh glass: it is turned over first (the full bottom bulb swings up to the top)
+  const was = useRef(timer.running);
   useEffect(() => {
-    if (wasRunning.current && !timer.running && timer.left === 0 && shell.current && !reduce) {
-      animateShell(shell.current, { rotate: [0, -4, 4, -3, 3, -2, 2, -1, 0] }, { duration: 0.7, ease: [0.3, 0, 0.3, 1], repeat: 1 });
+    if (timer.running && !was.current && !reduce && timer.left >= timer.len - 1) {
+      turn.set(180);
+      animate(turn, 0, { duration: 0.7, ease: [0.5, 0, 0.2, 1] });
     }
-    wasRunning.current = timer.running;
+    // finished: a little wobble, like the glass being set down
+    if (was.current && !timer.running && timer.left === 0 && shell.current && !reduce) {
+      animateShell(shell.current, { rotate: [0, -3, 3, -2, 2, 0] }, { duration: 0.6, ease: [0.3, 0, 0.3, 1] });
+    }
+    was.current = timer.running;
   }, [timer.running, timer.left]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const centre = () => { const r = ref.current!.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, s: r.width / 400 }; };
-  const angleOf = (e: React.PointerEvent) => {
-    const c = centre();
-    return (Math.atan2(e.clientX - c.x, -(e.clientY - c.y)) * 180) / Math.PI;
-  };
-  const down = (e: React.PointerEvent<SVGSVGElement>) => {
-    if (timer.running) return;
-    // On touch, only the numbered ring winds the timer; the knob and outside let the page scroll.
-    const c = centre(), dist = Math.hypot(e.clientX - c.x, e.clientY - c.y) / c.s;
-    if (e.pointerType === 'touch' && (dist < 100 || dist > 190)) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    turning.current = { startAngle: angleOf(e), startMin: Math.round(timer.len / 60) };
-    setGrabbed(true);
-  };
-  const move = (e: React.PointerEvent) => {
-    const tr = turning.current;
-    if (!tr) return;
-    let delta = angleOf(e) - tr.startAngle;
-    if (delta > 180) delta -= 360;
-    if (delta < -180) delta += 360;
-    const raw = Math.min(60, Math.max(1, tr.startMin + delta / 6));
-    const m = Math.round(raw);
-    // re-anchor so the dial winds past half a turn, clamped so there's no dead zone at the stops
-    turning.current = { startAngle: angleOf(e), startMin: raw };
-    rot.set(raw * 6);
-    if (m * 60 !== timer.len) {
-      setTimerLength(m * 60);
-      // a detent: the pointer ticks and (on phones) a tiny buzz, once per minute
-      try { navigator.vibrate?.(3); } catch {}
-      if (!reduce && pointer.current) animate(pointer.current, { y: [-2, 0] }, { duration: 0.09, ease: 'easeOut' });
-    }
-  };
-  const release = () => { turning.current = null; setGrabbed(false); };
   const key = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleTimer(); return; }
     if (timer.running) return;
     const m = Math.round(timer.len / 60);
-    const to = ({ ArrowUp: m + 1, ArrowRight: m + 1, ArrowDown: m - 1, ArrowLeft: m - 1, PageUp: m + 5, PageDown: m - 5, Home: 1, End: 60 } as Record<string, number>)[e.key];
+    const to = ({ ArrowUp: m + 1, ArrowRight: m + 1, ArrowDown: m - 1, ArrowLeft: m - 1, PageUp: m + 5, PageDown: m - 5, Home: 1, End: 90 } as Record<string, number>)[e.key];
     if (to === undefined) return;
     e.preventDefault();
-    setTimerLength(Math.min(60, Math.max(1, to)) * 60);
+    setTimerLength(Math.min(90, Math.max(1, to)) * 60);
   };
 
   return (
-    <div ref={shell} className="w-[min(470px,100%)] max-[860px]:w-[min(300px,78vw)]">
-      <svg
-        ref={ref}
-        className={cx(
-          'group/dial block aspect-square w-full touch-none overflow-visible select-none focus-visible:outline-none max-[860px]:touch-pan-y',
-          timer.running ? 'cursor-default' : grabbed ? 'cursor-grabbing' : 'cursor-grab',
-        )}
+    <div ref={shell} className="w-[min(340px,100%)] max-[860px]:w-[min(220px,60vw)]">
+      <motion.svg
+        className="group/glass block aspect-[4/5] w-full cursor-pointer overflow-visible select-none focus-visible:outline-none"
+        style={{ rotate: turn }}
         viewBox="0 0 400 400"
         role="slider"
         tabIndex={0}
-        aria-label="Timer length in minutes"
-        aria-disabled={timer.running}
+        aria-label="Focus length in minutes. Enter turns the hourglass over."
         aria-valuemin={1}
-        aria-valuemax={60}
+        aria-valuemax={90}
         aria-valuenow={Math.round(timer.len / 60)}
         aria-valuetext={timer.running ? `${fmtTimer(timer.left)} left` : `${Math.round(timer.len / 60)} minutes`}
-        onPointerDown={down}
-        onPointerMove={move}
-        onPointerUp={release}
-        onPointerCancel={release}
+        onClick={() => { if (!timer.running) toggleTimer(); }}
         onKeyDown={key}
       >
         <defs>
-          <radialGradient id="bezel" cx=".5" cy=".35" r=".7"><stop offset="0" stopColor="#ffffff" /><stop offset=".7" stopColor="#d9d9d4" /><stop offset="1" stopColor="#a9a9a3" /></radialGradient>
-          <radialGradient id="knob" cx=".38" cy=".3" r=".8"><stop offset="0" stopColor="#ff8a6b" /><stop offset=".6" stopColor="#e8553d" /><stop offset="1" stopColor="#b3321c" /></radialGradient>
-          <filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="10" stdDeviation="12" floodColor="#000" floodOpacity=".25" /></filter>
+          <clipPath id="glass-in"><path d={GLASS} /></clipPath>
+          <linearGradient id="wood" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#9a7650" /><stop offset="1" stopColor="#6e5134" /></linearGradient>
+          <filter id="glass-shadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="12" stdDeviation="12" floodColor="#3c2d19" floodOpacity=".28" /></filter>
         </defs>
-        {/* the bezel carries the keyboard focus ring */}
-        <circle cx="200" cy="200" r="186" fill="url(#bezel)" filter="url(#soft)" className="group-focus-visible/dial:stroke-acc group-focus-visible/dial:[stroke-width:4]" />
-        <circle cx="200" cy="200" r="170" fill="#f7f6f2" stroke="#c9c8c2" strokeWidth="2" />
-        {/* the face's bounding box is centred on (200,200), so Motion's default fill-box origin turns it about the spindle */}
-        <motion.g style={{ rotate: rot }}>
-          {TICKS.map((k, i) => (
-            <line key={i} x1={k.x1} y1={k.y1} x2={k.x2} y2={k.y2} stroke="#3a3530" strokeWidth={k.big ? 3 : 1.4} strokeLinecap="round" />
-          ))}
-          {NUMBERS.map(k => (
-            <motion.text key={k.n} style={{ rotate: upright }} x={k.x} y={k.y} dy="7" textAnchor="middle" fontSize="20" fontWeight="700" fill="#2a241d">{k.n}</motion.text>
-          ))}
-          <circle cx="200" cy="200" r="98" fill="url(#knob)" />
-          <circle cx="200" cy="200" r="98" fill="none" stroke="#9d2b17" strokeOpacity=".35" strokeWidth="2" />
-          <rect x="112" y="188" width="176" height="24" rx="12" fill="#fff" opacity=".92" />
-          <rect x="112" y="188" width="176" height="24" rx="12" fill="none" stroke="#b3321c" strokeOpacity=".25" />
-        </motion.g>
-        <path ref={pointer} d="M200 30l-9 -16h18z" fill="#e8553d" />
-      </svg>
+        <g filter="url(#glass-shadow)">
+          {/* the frame: two caps and three posts */}
+          <rect x="72" y="40" width="9" height="320" rx="4" fill="url(#wood)" />
+          <rect x="319" y="40" width="9" height="320" rx="4" fill="url(#wood)" />
+          <rect x="196" y="40" width="8" height="10" fill="url(#wood)" />
+          {/* glass and sand */}
+          <path d={GLASS} fill="color-mix(in srgb, var(--paper) 55%, #dfeef0)" opacity=".85" />
+          <g clipPath="url(#glass-in)">
+            <motion.rect x="80" width="240" fill="#e9a23b" style={{ y: topY, height: topH }} />
+            <motion.rect x="80" width="240" fill="#e9a23b" style={{ y: botY, height: botH }} />
+            <motion.path d={mound} fill="#e9a23b" />
+            {timer.running && timer.left > 0 && (
+              <motion.line
+                x1="200" x2="200" y1="196" y2="356" stroke="#d48f2a" strokeWidth="3" strokeDasharray="6 5"
+                animate={reduce ? undefined : { strokeDashoffset: [0, -22] }}
+                transition={{ duration: 0.5, ease: 'linear', repeat: Infinity }}
+              />
+            )}
+          </g>
+          <path d={GLASS} fill="none" stroke="var(--ink)" strokeOpacity=".55" strokeWidth="3" className="group-focus-visible/glass:stroke-acc group-focus-visible/glass:[stroke-opacity:1] group-focus-visible/glass:[stroke-width:5]" />
+          <path d="M108 70C112 120 160 150 176 176" fill="none" stroke="#fff" strokeOpacity=".6" strokeWidth="5" strokeLinecap="round" />
+          <rect x="56" y="20" width="288" height="26" rx="8" fill="url(#wood)" />
+          <rect x="56" y="354" width="288" height="26" rx="8" fill="url(#wood)" />
+        </g>
+      </motion.svg>
     </div>
   );
 }
