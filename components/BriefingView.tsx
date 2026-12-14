@@ -17,6 +17,8 @@ import { FocusMini } from './FocusMini';
 import { PaperClip } from './PaperClip';
 import { CarryOver, CheckInCard, DayProgress, RoutinesCard, WaterCard } from './TodayHub';
 import { MedsCard } from './Meds';
+import { MoveCard, ReadingCard, SleepCard } from './BodyCards';
+import { ChallengesCard } from './Challenges';
 import { useForecast, useHolidays } from '@/lib/daily';
 import { useMonthPhotos } from '@/lib/monthPhoto';
 import { DOW, MONTHS, WEEKDAYS, dowIndex, parseKey, startOfWeek, dateKey, addDays } from '@/lib/dates';
@@ -49,6 +51,12 @@ export function BriefingView() {
           <FocusMini />
         </motion.aside>
       </div>
+      <motion.section variants={rise} aria-label="Your body" className="grid grid-cols-3 items-start gap-5 max-[1180px]:grid-cols-2 max-[760px]:grid-cols-1">
+        <SleepCard day={today} />
+        <MoveCard day={today} />
+        <ReadingCard day={today} />
+      </motion.section>
+      <motion.div variants={rise}><ChallengesCard /></motion.div>
       <motion.div variants={rise}><MorningPaper day={today} /></motion.div>
     </motion.div>
   );

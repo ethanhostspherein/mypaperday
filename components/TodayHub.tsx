@@ -5,7 +5,9 @@ import dynamic from 'next/dynamic';
 import { useT } from '@/lib/i18n';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Minus, Plus, X } from 'lucide-react';
+import Link from 'next/link';
 import { usePlanner } from './PlannerProvider';
+import { MOOD_INK } from './YearPixels';
 import { Button, Card, CardHeader, Check, Seg, cx } from './ui';
 import { addDays, dateKey, parseKey } from '@/lib/dates';
 import { ease, t } from '@/lib/motion';
@@ -118,6 +120,7 @@ export function CheckInCard({ day }: { day: string }) {
             ))}
           </div>
         </div>
+        <MoodStrip day={day} />
         <div className="rounded-xl bg-soft px-4 py-3">
           <p className="m-0 font-hand text-[18px] leading-snug" aria-live="polite">{advice.text}</p>
           {advice.lighten > 0 && (
@@ -126,6 +129,28 @@ export function CheckInCard({ day }: { day: string }) {
         </div>
       </div>
     </Card>
+  );
+}
+
+/** the last four weeks of moods, coloured in like the year in pixels on the Journal page */
+function MoodStrip({ day }: { day: string }) {
+  const all = useCheckins();
+  const days = Array.from({ length: 28 }, (_, i) => dateKey(addDays(parseKey(day), i - 27)));
+  if (!days.some(k => all[k]?.mood)) return null;
+  return (
+    <div className="grid gap-1.5">
+      <div className="flex items-center justify-between text-[12px] font-semibold text-mute">
+        <span>Last 4 weeks</span>
+        <Link href="/journal" className="text-acc-strong no-underline hover:underline">Whole year</Link>
+      </div>
+      <div className="graph-paper grid grid-cols-[repeat(28,minmax(0,1fr))] gap-[2px] rounded-md p-1.5 ring-1 ring-[#c9d9c4]" aria-label="Moods over the last four weeks">
+        {days.map(k => {
+          const m = all[k]?.mood;
+          return <span key={k} title={m ? `${k}: ${MOODS[m - 1].label}` : k} className={cx('pixel aspect-square rounded-[2px]', k === day && 'outline-[1.5px] outline-offset-1 outline-[#c0392b]')}
+            data-ink={m ? '' : undefined} style={m ? ({ '--ink': MOOD_INK[m] } as React.CSSProperties) : undefined} />;
+        })}
+      </div>
+    </div>
   );
 }
 
@@ -202,6 +227,7 @@ export function WaterCard({ day }: { day: string }) {
           </div>
           <div className="flex gap-2">
             <Button variant="primary" onClick={() => addWater(day, 1)}><Plus size={15} />A glass</Button>
+            <Button variant="ghost" onClick={() => addWater(day, 2)} title="A 500 ml bottle counts as two glasses">Bottle</Button>
             <Button variant="ghost" aria-label="Remove a glass" disabled={!n} onClick={() => addWater(day, -1)}><Minus size={15} /></Button>
           </div>
         </div>
