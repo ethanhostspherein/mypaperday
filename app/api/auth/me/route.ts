@@ -8,7 +8,7 @@ export async function GET() {
   const id = await sessionUser();
   const user = id ? await db().getUser(id).catch(() => null) : null;
   return Response.json(
-    { user, google: googleConfigured(), dev: devLoginAllowed() },
+    { user, google: googleConfigured(), dev: devLoginAllowed(), password: true },
     { headers: { 'cache-control': 'no-store' } },
   );
 }

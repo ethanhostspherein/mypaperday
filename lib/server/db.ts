@@ -15,13 +15,20 @@ export type Item = { k: string; v: string; t: number; st?: number };
 export type Reminder = { id: string; at: number; text: string };
 export type PushSub = { endpoint: string; sub: string };
 
+export type Login = { id: number; pass: string | null; recovery: string | null };
+
 interface Store {
   upsertUser(sub: string, email: string, name: string, picture: string): Promise<number>;
+  /** a new email-and-password account; null if the email already has one */
+  createLocalUser(email: string, name: string, pass: string, recovery: string): Promise<number | null>;
+  findByEmail(email: string): Promise<Login | null>;
+  setPassword(id: number, pass: string, recovery: string): Promise<void>;
   getUser(id: number): Promise<User | null>;
   getItems(user: number, since: number): Promise<Item[]>;
   putItems(user: number, items: Item[]): Promise<void>;
   saveSub(user: number, endpoint: string, sub: string): Promise<void>;
-  deleteSub(endpoint: string): Promise<void>;
+  /** only the owner's own subscription; null user = the server dropping one the browser gave up */
+  deleteSub(endpoint: string, user: number | null): Promise<void>;
   setReminders(user: number, list: Reminder[]): Promise<void>;
   /** reminders due between `from` and `to` that haven't gone out, with the user's devices */
   due(from: number, to: number): Promise<{ user: number; r: Reminder; subs: PushSub[] }[]>;
@@ -33,8 +40,9 @@ interface Store {
 
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS users (
-    id INT AUTO_INCREMENT PRIMARY KEY, google_sub VARCHAR(64) NOT NULL UNIQUE, email VARCHAR(255) NOT NULL,
-    name VARCHAR(255) NOT NULL DEFAULT '', picture VARCHAR(500) NOT NULL DEFAULT '', created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    id INT AUTO_INCREMENT PRIMARY KEY, google_sub VARCHAR(64) NULL UNIQUE, email VARCHAR(190) NOT NULL UNIQUE,
+    name VARCHAR(255) NOT NULL DEFAULT '', picture VARCHAR(500) NOT NULL DEFAULT '', pass VARCHAR(255) NULL, recovery VARCHAR(255) NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
   ) CHARACTER SET utf8mb4`,
   `CREATE TABLE IF NOT EXISTS items (
     user_id INT NOT NULL, k VARCHAR(80) NOT NULL, v MEDIUMTEXT NOT NULL, t BIGINT NOT NULL, st BIGINT NOT NULL,
@@ -74,9 +82,26 @@ function mysqlStore(url: string): Store {
 
   return {
     async upsertUser(sub, email, name, picture) {
+      // Google has verified this email, so it takes over a password account made with it; that password
+      // stops working, in case someone else registered the address before its owner came along
+      const byEmail = (await rows<{ id: number }>('SELECT id FROM users WHERE email=? AND google_sub IS NULL', [email]))[0];
+      if (byEmail) { await run('UPDATE users SET google_sub=?, picture=?, pass=NULL, recovery=NULL WHERE id=?', [sub, picture, byEmail.id]); return byEmail.id; }
       await run('INSERT INTO users (google_sub, email, name, picture) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE email=VALUES(email), name=VALUES(name), picture=VALUES(picture)', [sub, email, name, picture]);
       return (await rows<{ id: number }>('SELECT id FROM users WHERE google_sub=?', [sub]))[0].id;
     },
+    async createLocalUser(email, name, pass, recovery) {
+      try {
+        const r = await run('INSERT INTO users (email, name, pass, recovery) VALUES (?,?,?,?)', [email, name, pass, recovery]);
+        return r.insertId;
+      } catch (e) {
+        if ((e as { code?: string }).code === 'ER_DUP_ENTRY') return null;
+        throw e;
+      }
+    },
+    async findByEmail(email) {
+      return (await rows<Login>('SELECT id, pass, recovery FROM users WHERE email=?', [email]))[0] ?? null;
+    },
+    async setPassword(id, pass, recovery) { await run('UPDATE users SET pass=?, recovery=? WHERE id=?', [pass, recovery, id]); },
     async getUser(id) {
       return (await rows<User>('SELECT id, email, name, picture FROM users WHERE id=?', [id]))[0] ?? null;
     },
@@ -91,9 +116,13 @@ function mysqlStore(url: string): Store {
         await run('INSERT INTO items (user_id, k, v, t, st) VALUES (?,?,?,?,?) ON DUPLICATE KEY UPDATE st=IF(VALUES(t)>t, VALUES(st), st), v=IF(VALUES(t)>t, VALUES(v), v), t=GREATEST(t, VALUES(t))', [user, i.k, i.v, i.t, st]);
     },
     async saveSub(user, endpoint, sub) {
-      await run('INSERT INTO push_subs (endpoint, user_id, sub) VALUES (?,?,?) ON DUPLICATE KEY UPDATE user_id=VALUES(user_id), sub=VALUES(sub)', [endpoint, user, sub]);
+      // an endpoint already saved for someone else stays theirs (devices unsubscribe on sign-out, so a new user gets a new endpoint)
+      await run('INSERT INTO push_subs (endpoint, user_id, sub) VALUES (?,?,?) ON DUPLICATE KEY UPDATE sub=IF(user_id=VALUES(user_id), VALUES(sub), sub)', [endpoint, user, sub]);
     },
-    async deleteSub(endpoint) { await run('DELETE FROM push_subs WHERE endpoint=?', [endpoint]); },
+    async deleteSub(endpoint, user) {
+      if (user == null) await run('DELETE FROM push_subs WHERE endpoint=?', [endpoint]);
+      else await run('DELETE FROM push_subs WHERE endpoint=? AND user_id=?', [endpoint, user]);
+    },
     async setReminders(user, list) {
       const sent = new Set((await rows<{ id: string }>('SELECT id FROM reminders WHERE user_id=? AND sent=1', [user])).map(r => r.id));
       await run('DELETE FROM reminders WHERE user_id=?', [user]);
@@ -119,7 +148,7 @@ function mysqlStore(url: string): Store {
 /* ---------- a local file, for development ---------- */
 
 type FileDb = {
-  users: (User & { sub: string })[];
+  users: (User & { sub: string | null; pass?: string | null; recovery?: string | null })[];
   items: Record<string, Item[]>;
   subs: { endpoint: string; user: number; sub: string }[];
   reminders: Record<string, (Reminder & { sent?: boolean })[]>;
@@ -134,11 +163,30 @@ function fileStore(): Store {
   return {
     async upsertUser(sub, email, name, picture) {
       const db = await load();
-      let u = db.users.find(x => x.sub === sub);
+      let u = db.users.find(x => x.sub === sub) ?? db.users.find(x => x.email === email && !x.sub);
+      if (u && u.sub !== sub) Object.assign(u, { sub, pass: null, recovery: null });
       if (u) Object.assign(u, { email, name, picture });
       else db.users.push((u = { id: db.users.length + 1, sub, email, name, picture }));
       await save(db);
       return u.id;
+    },
+    async createLocalUser(email, name, pass, recovery) {
+      const db = await load();
+      if (db.users.some(x => x.email === email)) return null;
+      const id = db.users.length + 1;
+      db.users.push({ id, sub: null, email, name, picture: '', pass, recovery });
+      await save(db);
+      return id;
+    },
+    async findByEmail(email) {
+      const u = (await load()).users.find(x => x.email === email);
+      return u ? { id: u.id, pass: u.pass ?? null, recovery: u.recovery ?? null } : null;
+    },
+    async setPassword(id, pass, recovery) {
+      const db = await load();
+      const u = db.users.find(x => x.id === id);
+      if (u) Object.assign(u, { pass, recovery });
+      await save(db);
     },
     async getUser(id) {
       const u = (await load()).users.find(x => x.id === id);
@@ -158,10 +206,12 @@ function fileStore(): Store {
     },
     async saveSub(user, endpoint, sub) {
       const db = await load();
+      const cur = db.subs.find(s => s.endpoint === endpoint);
+      if (cur && cur.user !== user) return;
       db.subs = [...db.subs.filter(s => s.endpoint !== endpoint), { endpoint, user, sub }];
       await save(db);
     },
-    async deleteSub(endpoint) { const db = await load(); db.subs = db.subs.filter(s => s.endpoint !== endpoint); await save(db); },
+    async deleteSub(endpoint, user) { const db = await load(); db.subs = db.subs.filter(s => s.endpoint !== endpoint || (user != null && s.user !== user)); await save(db); },
     async setReminders(user, list) {
       const db = await load();
       const sent = new Set((db.reminders[user] ?? []).filter(r => r.sent).map(r => r.id));

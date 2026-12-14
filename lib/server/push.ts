@@ -2,6 +2,7 @@ import 'server-only';
 import * as webpush from 'web-push';
 import { db } from './db';
 import { origin, vapidKeys } from './auth';
+import { isPushEndpoint } from './pushHosts';
 
 /*
  * Sends reminders as web push notifications, so they arrive with MyPaperDay closed.
@@ -23,10 +24,11 @@ export async function sendDue(now = Date.now()) {
     const sent = new Map<number, string[]>();
     for (const { user, r, subs } of due) {
       const payload = JSON.stringify({ title: r.text, body: 'Reminder from MyPaperDay', tag: r.id, url: '/today' });
-      await Promise.all(subs.map(s =>
+      // checked again here, in case a row got in some other way
+      await Promise.all(subs.filter(s => isPushEndpoint(s.endpoint)).map(s =>
         webpush.sendNotification(JSON.parse(s.sub), payload, { TTL: 3600, urgency: 'high' }).catch(e => {
           // the browser dropped this subscription: forget it
-          if (e?.statusCode === 404 || e?.statusCode === 410) return db().deleteSub(s.endpoint);
+          if (e?.statusCode === 404 || e?.statusCode === 410) return db().deleteSub(s.endpoint, null);
         })));
       sent.set(user, [...(sent.get(user) ?? []), r.id]);
     }

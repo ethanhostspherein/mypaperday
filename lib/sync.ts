@@ -179,6 +179,11 @@ export const signIn = () => { location.href = `/api/auth/google?next=${encodeURI
 
 export async function signOut(erase = false) {
   await push().catch(() => {});
+  // stop this browser's push messages, so whoever signs in next gets their own
+  try {
+    const sub = await (await navigator.serviceWorker?.getRegistration())?.pushManager.getSubscription();
+    if (sub) { await fetch('/api/push/subscribe', { method: 'DELETE', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ endpoint: sub.endpoint }) }).catch(() => {}); await sub.unsubscribe(); }
+  } catch {}
   await fetch(`/api/auth/logout${erase ? '?delete=1' : ''}`, { method: 'POST' }).catch(() => {});
   meta = { since: 0, linked: null, t: meta.t };
   saveMeta();
@@ -231,5 +236,19 @@ export async function enablePush(): Promise<boolean> {
     return true;
   } catch {
     return false;
+  }
+}
+
+/** Email-and-password sign-in, sign-up and reset. On success sync starts at once; sign-up and reset return a new recovery code. */
+export async function passwordAuth(kind: 'login' | 'signup' | 'reset', body: Record<string, string>): Promise<{ ok?: boolean; error?: string; recovery?: string }> {
+  try {
+    const r = await fetch(`/api/auth/${kind}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) return { error: d.error || 'Something went wrong. Please try again.' };
+    await refreshAccount();
+    pull().then(syncReminders);
+    return d;
+  } catch {
+    return { error: 'You seem to be offline. Please try again when connected.' };
   }
 }
