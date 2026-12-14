@@ -89,8 +89,20 @@ function mysqlStore(url: string): Store {
       const byEmail = (await rows<{ id: number }>('SELECT id FROM users WHERE email=? AND google_sub IS NULL', [email]))[0];
       if (byEmail) {
         // the email wasn't proven when that account was made, so whatever it stored is dropped and its sessions end
-        for (const t of ['items', 'push_subs', 'reminders']) await run(`DELETE FROM ${t} WHERE user_id=?`, [byEmail.id]);
-        await run('UPDATE users SET google_sub=?, picture=?, pass=NULL, recovery=NULL, ver=ver+1 WHERE id=?', [sub, picture, byEmail.id]);
+        // in one transaction, sessions are ended first (the row stays locked), then the data goes
+        const c = await (await get()).getConnection();
+        try {
+          await c.beginTransaction();
+          await c.query('SELECT id FROM users WHERE id=? FOR UPDATE', [byEmail.id]);
+          await c.query('UPDATE users SET google_sub=?, picture=?, pass=NULL, recovery=NULL, ver=ver+1 WHERE id=?', [sub, picture, byEmail.id]);
+          for (const t of ['items', 'push_subs', 'reminders']) await c.query(`DELETE FROM ${t} WHERE user_id=?`, [byEmail.id]);
+          await c.commit();
+        } catch (e) {
+          await c.rollback().catch(() => {});
+          throw e;
+        } finally {
+          c.release();
+        }
         return byEmail.id;
       }
       await run('INSERT INTO users (google_sub, email, name, picture) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE email=VALUES(email), name=VALUES(name), picture=VALUES(picture)', [sub, email, name, picture]);

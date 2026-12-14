@@ -60,7 +60,8 @@ export const cleared = (...keys: string[]) => keys.forEach(k => tries.delete(k))
 export const cleanEmail = (e: unknown) => (typeof e === 'string' ? e.trim().toLowerCase().slice(0, 190) : '');
 export const validEmail = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
 /**
- * The caller's address as the hosting's own proxy saw it: the last X-Forwarded-For entry, which the proxy appends.
- * Earlier entries come from the caller and can be made up, so they're ignored.
+ * The caller's address as the hosting's own proxy saw it. X-Real-IP is set by that proxy and replaces any the caller
+ * sends; failing that, the last X-Forwarded-For entry, the one the proxy appends (earlier ones can be made up).
+ * The per-email limit applies whatever the address, so a wrong address here can't open the way to guessing one account.
  */
-export const clientKey = (req: Request) => 'ip:' + (req.headers.get('x-forwarded-for')?.split(',').pop()?.trim() || req.headers.get('x-real-ip') || 'local');
+export const clientKey = (req: Request) => 'ip:' + (req.headers.get('x-real-ip')?.trim() || req.headers.get('x-forwarded-for')?.split(',').pop()?.trim() || 'local');
