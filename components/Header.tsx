@@ -93,7 +93,7 @@ export function Header() {
           <Logo /><span className="font-serif text-[19px] tracking-[-.01em]">My<span className="text-acc-strong">Paper</span>Day</span>
         </Link>
 
-        <nav aria-label="Views" className="relative flex justify-self-center gap-0.5 rounded-xl bg-soft p-1 max-[1000px]:order-3 max-[1000px]:col-span-full max-[1000px]:justify-between">
+        <nav aria-label="Views" className="relative flex justify-self-center gap-0.5 rounded-xl bg-soft p-1 max-[1000px]:order-3 max-[1000px]:col-span-full max-[1000px]:justify-between max-[1000px]:justify-self-stretch">
           {TABS.map(({ href, label, Icon }, i) => {
             const on = path === href || (href === '/diary' && path === '/review');
             return (
@@ -106,13 +106,15 @@ export function Header() {
                 className={cx(
                   'relative flex min-h-[38px] items-center gap-2 rounded-[9px] px-3 text-sm font-medium no-underline transition-colors duration-150',
                   'max-[860px]:flex-1 max-[860px]:justify-center max-[860px]:px-2',
+                  // on phones each icon carries its name underneath, so nobody has to guess
+                  'max-[480px]:min-h-[46px] max-[480px]:flex-col max-[480px]:gap-[3px] max-[480px]:px-0.5 max-[480px]:py-1 max-[480px]:text-[11px] max-[480px]:leading-none',
                   on ? 'text-acc-ink' : 'text-mute hover:text-ink',
                 )}
               >
                 {/* one pill slides between tabs, so the eye follows where you went */}
                 {on && <motion.span layoutId="navpill" transition={{ type: 'spring', bounce: 0, duration: 0.32 }} className="absolute inset-0 rounded-[9px] bg-acc shadow-[0_1px_3px_#0000001f]" aria-hidden="true" />}
                 <Icon className="relative" />
-                <span className="relative max-[480px]:hidden">{tr(label)}</span>
+                <span className="relative whitespace-nowrap">{tr(label)}</span>
               </Link>
             );
           })}
