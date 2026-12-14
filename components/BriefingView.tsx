@@ -12,6 +12,7 @@ import { useDayName, useT } from '@/lib/i18n';
 import { WeatherSky, useTodaySky } from './WeatherSky';
 import { MorningPaper } from './MorningPaper';
 import { Countdowns } from './Countdowns';
+import { CoachCard } from './CoachCard';
 import { FocusMini } from './FocusMini';
 import { PaperClip } from './PaperClip';
 import { CarryOver, CheckInCard, DayProgress, RoutinesCard, SupplementsCard, WaterCard } from './TodayHub';
@@ -40,7 +41,7 @@ export function BriefingView() {
       <CarryOver day={today} />
       <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_330px] items-start gap-5 max-[1180px]:grid-cols-[minmax(0,1fr)_330px] max-[760px]:grid-cols-[minmax(0,1fr)]">
         <motion.div variants={rise} className="grid gap-5"><TodayPlan day={today} /><CheckInCard day={today} /></motion.div>
-        <motion.div variants={rise} className="grid gap-5"><RoutinesCard day={today} /><WaterCard day={today} /></motion.div>
+        <motion.div variants={rise} className="grid gap-5"><RoutinesCard day={today} /><WaterCard day={today} /><CoachCard day={today} /></motion.div>
         <motion.aside variants={rise} aria-label="More for today" className="grid gap-5 max-[1180px]:col-span-full max-[1180px]:grid-cols-2 max-[760px]:grid-cols-1">
           <SupplementsCard day={today} />
           <Countdowns />
@@ -130,7 +131,7 @@ function Hero({ day }: { day: string }) {
 }
 
 function TodayPlan({ day }: { day: string }) {
-  const { notesOn, toggleNote, newNote, openEditor, priorityOn } = usePlanner();
+  const { notesOn, toggleNote, newNote, openEditor, priorityOn, notes, clearSamples } = usePlanner();
   const list = notesOn(day);
   const pri = priorityOn(day);
   const ordered = pri ? [pri, ...list.filter(n => n.id !== pri.id)] : list;
@@ -166,6 +167,12 @@ function TodayPlan({ day }: { day: string }) {
         <Button variant="ghost" onClick={() => newNote(day)}><PlusIcon />Add a note</Button>
         <Link href="/month" className="ml-auto inline-flex min-h-10 items-center gap-1 text-[13px] font-semibold text-acc-strong no-underline hover:underline">Month<ArrowRight size={14} aria-hidden /></Link>
       </div>
+      {notes.some(n => n.sample) && (
+        <p className="mt-2 mb-0 text-xs text-mute">
+          These are sample notes to show how things work.{' '}
+          <button type="button" onClick={clearSamples} className="cursor-pointer border-0 bg-transparent px-0.5 text-xs font-semibold text-acc-strong underline pointer-coarse:min-h-11 pointer-coarse:px-2">Remove sample notes</button>
+        </p>
+      )}
       {review && (
         <Link href={`/review?w=${review}`} className="mt-3 flex min-h-10 items-center justify-between gap-2 rounded-[10px] bg-acc-strong/10 px-3 text-[13px] font-semibold text-acc-strong no-underline transition-colors duration-150 hover:bg-acc-strong/15">
           Your week in review<ArrowRight size={14} aria-hidden />

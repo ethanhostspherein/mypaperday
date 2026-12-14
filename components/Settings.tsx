@@ -17,7 +17,7 @@ const HINT = 'mt-2 mb-0 text-[13px] leading-snug text-mute text-pretty';
 
 export function Settings() {
   const { theme, appearance, lang } = usePrefs();
-  const { selected, today, enableReminders, showToast } = usePlanner();
+  const { selected, today, enableReminders, showToast, notes, clearSamples } = usePlanner();
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
   const box = usePopover(open, close);
@@ -44,6 +44,12 @@ export function Settings() {
         {open && (
           <PopPanel ref={box} role="dialog" aria-label="Settings" className="max-h-[calc(100dvh-90px)] overflow-y-auto overscroll-contain max-[640px]:max-h-[calc(100dvh-80px)]">
             <AccountSettings />
+            {notes.some(n => n.sample) && (
+              <PopGroup legend="Sample notes">
+                <Button variant="ghost" onClick={clearSamples}>Remove sample notes</Button>
+                <p className="mt-2 mb-0 text-[13px] leading-snug text-mute text-pretty">Removes the example notes MyPaperDay started with. Notes you wrote or edited stay.</p>
+              </PopGroup>
+            )}
             <PopGroup legend="Appearance">
               <Seg
                 id="appearance"

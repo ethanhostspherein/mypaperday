@@ -36,6 +36,11 @@ interface Store {
   due(from: number, to: number): Promise<{ user: number; r: Reminder; subs: PushSub[] }[]>;
   markSent(user: number, ids: string[]): Promise<void>;
   deleteUser(user: number): Promise<void>;
+  /** uses one of the day's coach questions: how many are left after it, or null when none were left */
+  takeCoach(user: number, day: string, limit: number): Promise<number | null>;
+  /** hands one back, when the question couldn't be answered */
+  giveBackCoach(user: number, day: string): Promise<void>;
+  coachUsed(user: number, day: string): Promise<number>;
 }
 
 /* ---------- MySQL ---------- */
@@ -53,6 +58,9 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS push_subs (
     endpoint VARCHAR(512) NOT NULL PRIMARY KEY, user_id INT NOT NULL, sub TEXT NOT NULL, INDEX (user_id)
   ) CHARACTER SET utf8mb4`,
+  `CREATE TABLE IF NOT EXISTS coach_usage (
+    user_id INT NOT NULL, day CHAR(10) NOT NULL, n INT NOT NULL DEFAULT 0, PRIMARY KEY (user_id, day)
+  )`,
   `CREATE TABLE IF NOT EXISTS reminders (
     user_id INT NOT NULL, id VARCHAR(64) NOT NULL, at BIGINT NOT NULL, text VARCHAR(200) NOT NULL, sent TINYINT NOT NULL DEFAULT 0,
     PRIMARY KEY (user_id, id), INDEX (at)
@@ -159,9 +167,19 @@ function mysqlStore(url: string): Store {
       if (ids.length) await run(`UPDATE reminders SET sent=1 WHERE user_id=? AND id IN (${ids.map(() => '?').join(',')})`, [user, ...ids]);
     },
     async deleteUser(user) {
-      for (const t of ['items', 'push_subs', 'reminders']) await run(`DELETE FROM ${t} WHERE user_id=?`, [user]);
+      for (const t of ['items', 'push_subs', 'reminders', 'coach_usage']) await run(`DELETE FROM ${t} WHERE user_id=?`, [user]);
       await run('DELETE FROM users WHERE id=?', [user]);
     },
+    async takeCoach(user, day, limit) {
+      // a conditional write, so two questions at once can't both take the last one
+      await run('INSERT IGNORE INTO coach_usage (user_id, day, n) VALUES (?,?,0)', [user, day]);
+      const r = await run('UPDATE coach_usage SET n=n+1 WHERE user_id=? AND day=? AND n<?', [user, day, limit]);
+      if (!r.affectedRows) return null;
+      const n = Number((await rows<{ n: number }>('SELECT n FROM coach_usage WHERE user_id=? AND day=?', [user, day]))[0]?.n ?? limit);
+      return Math.max(0, limit - n);
+    },
+    async giveBackCoach(user, day) { await run('UPDATE coach_usage SET n=GREATEST(n-1,0) WHERE user_id=? AND day=?', [user, day]); },
+    async coachUsed(user, day) { return Number((await rows<{ n: number }>('SELECT n FROM coach_usage WHERE user_id=? AND day=?', [user, day]))[0]?.n ?? 0); },
   };
 }
 
@@ -171,6 +189,7 @@ type FileDb = {
   users: (User & { sub: string | null; pass?: string | null; recovery?: string | null; ver?: number })[];
   items: Record<string, Item[]>;
   subs: { endpoint: string; user: number; sub: string }[];
+  coach?: Record<string, number>;
   reminders: Record<string, (Reminder & { sent?: boolean })[]>;
 };
 
@@ -262,6 +281,16 @@ function fileStore(): Store {
       db.subs = db.subs.filter(s => s.user !== user);
       await save(db);
     },
+    async takeCoach(user, day, limit) {
+      const db = await load();
+      const k = `${user}:${day}`, c = (db.coach ??= {});
+      if ((c[k] ?? 0) >= limit) return null;
+      c[k] = (c[k] ?? 0) + 1;
+      await save(db);
+      return limit - c[k];
+    },
+    async giveBackCoach(user, day) { const db = await load(); const k = `${user}:${day}`; if (db.coach?.[k]) db.coach[k]--; await save(db); },
+    async coachUsed(user, day) { return (await load()).coach?.[`${user}:${day}`] ?? 0; },
   };
 }
 
