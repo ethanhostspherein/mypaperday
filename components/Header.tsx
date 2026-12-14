@@ -5,7 +5,8 @@ import { motion } from 'motion/react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePlanner } from './PlannerProvider';
-import { BookIcon, CalendarIcon, DeskIcon, HourglassIcon, Logo, SearchIcon, SunIcon } from './Icons';
+import { BookIcon, CalendarIcon, DeskIcon, HourglassIcon, Logo, MicIcon, SearchIcon, SunIcon } from './Icons';
+import { voiceSupported } from '@/lib/voice';
 import { InstallApp } from './InstallApp';
 import { QuickAdd } from './QuickAdd';
 import { Settings } from './Settings';
@@ -28,6 +29,9 @@ export function Header() {
   const router = useRouter();
   const { select, ready, today, openEditor } = usePlanner();
   const [adding, setAdding] = useState(false);
+  const [voice, setVoice] = useState(false);
+  const [canTalk, setCanTalk] = useState(false);
+  useEffect(() => { setCanTalk(voiceSupported()); }, []);
   const [finding, setFinding] = useState(false);
   const [mac, setMac] = useState<boolean | null>(null);
   const searchBtn = useRef<HTMLButtonElement>(null);
@@ -131,7 +135,12 @@ export function Header() {
             )}
           </Button>
           <InstallApp />
-          <QuickAdd open={adding} setOpen={setAdding} />
+          {canTalk && (
+            <Button variant="icon" aria-label="Add a note by voice" title="Add a note by voice" disabled={!ready} onClick={() => { setVoice(true); setAdding(true); }} className="rounded-full max-[520px]:hidden">
+              <MicIcon width={18} height={18} />
+            </Button>
+          )}
+          <QuickAdd open={adding} setOpen={setAdding} voice={voice} onVoiceUsed={() => setVoice(false)} />
           <Settings />
         </div>
       </div>

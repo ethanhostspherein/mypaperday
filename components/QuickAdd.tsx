@@ -1,9 +1,10 @@
 'use client';
 import { AnimatePresence, motion } from 'motion/react';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { usePlanner } from './PlannerProvider';
 import { PopPanel, usePopover } from './Popover';
-import { PlusIcon } from './Icons';
+import { MicIcon, PlusIcon } from './Icons';
+import { useVoice, voiceSupported } from '@/lib/voice';
 import { Button, NOTE_BG, cx } from './ui';
 import { parseQuick, type Parsed } from '@/lib/parse';
 import { shortDate } from '@/lib/dates';
@@ -37,13 +38,19 @@ function Chip({ kind, className, children }: { kind: keyof typeof CHIP_KIND; cla
 }
 
 /** One line, plain words: “Lunch with Sam tomorrow 1pm #pink”. */
-export function QuickAdd({ open, setOpen }: { open: boolean; setOpen: (o: boolean) => void }) {
+export function QuickAdd({ open, setOpen, voice, onVoiceUsed }: { open: boolean; setOpen: (o: boolean) => void; voice?: boolean; onVoiceUsed?: () => void }) {
   const { addNote, selected, today, openEditor, newNote, showToast, enableReminders, ready } = usePlanner();
   const [text, setText] = useState('');
   const close = useCallback(() => { setOpen(false); setText(''); }, [setOpen]);
   const box = usePopover(open, close);
   const parsed = useMemo(() => (text.trim() ? parseQuick(text) : null), [text]);
   const day = parsed?.date ?? selected ?? today;
+  const mic = useVoice(words => setText(words));
+  const [canTalk, setCanTalk] = useState(false);
+  useEffect(() => { setCanTalk(voiceSupported()); }, []);
+  // opened from the mic button: start listening straight away
+  useEffect(() => { if (open && voice) { mic.start(); onVoiceUsed?.(); } }, [open, voice]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!open) mic.stop(); }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const add = (edit = false) => {
     if (!parsed?.text) { if (edit) { close(); newNote(); } return; }
@@ -76,19 +83,32 @@ export function QuickAdd({ open, setOpen }: { open: boolean; setOpen: (o: boolea
       <AnimatePresence>
         {open && (
           <PopPanel ref={box} role="dialog" aria-label="Quick add" className="w-[min(420px,calc(100vw-24px))]">
-            <form onSubmit={e => { e.preventDefault(); add(); }}>
+            <form onSubmit={e => { e.preventDefault(); add(); }} className="relative">
               <input
                 autoFocus
                 value={text}
                 onChange={e => setText(e.target.value)}
-                placeholder="Lunch with Sam tomorrow 1pm"
+                placeholder={mic.listening ? 'Listening… say it in plain words' : 'Lunch with Sam tomorrow 1pm'}
                 aria-label="New note, in plain words"
                 aria-describedby="qa-read"
                 autoComplete="off"
                 enterKeyHint="done"
-                className="min-h-12 w-full rounded-xl border border-line bg-soft px-4 text-[17px] text-ink transition-[border-color,background-color,box-shadow] duration-150 placeholder:text-mute focus:border-acc focus:bg-panel focus:shadow-[0_0_0_4px_color-mix(in_srgb,var(--acc)_18%,transparent)] focus:outline-0"
+                className="min-h-12 w-full rounded-xl border border-line bg-soft pr-14 pl-4 text-[17px] text-ink transition-[border-color,background-color,box-shadow] duration-150 placeholder:text-mute focus:border-acc focus:bg-panel focus:shadow-[0_0_0_4px_color-mix(in_srgb,var(--acc)_18%,transparent)] focus:outline-0"
               />
+              {canTalk && (
+                <button
+                  type="button"
+                  onClick={() => (mic.listening ? mic.stop() : mic.start())}
+                  aria-label={mic.listening ? 'Stop listening' : 'Say the note'}
+                  aria-pressed={mic.listening}
+                  className={cx('absolute top-1 right-1 grid size-10 place-items-center rounded-full transition-colors duration-150',
+                    mic.listening ? 'animate-pulse bg-acc text-acc-ink' : 'text-mute hover:bg-panel hover:text-ink')}
+                >
+                  <MicIcon width={18} height={18} />
+                </button>
+              )}
             </form>
+            {mic.error && <p className="m-0 mt-2 text-[13px] text-acc-strong" role="status">{mic.error}</p>}
             <div className="mt-3 mb-4 flex min-h-8 flex-wrap items-center gap-2" id="qa-read" aria-live="polite">
               {parsed ? (
                 <AnimatePresence>

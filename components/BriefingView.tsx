@@ -11,6 +11,7 @@ import { WeatherSky, useTodaySky } from './WeatherSky';
 import { MorningPaper } from './MorningPaper';
 import { Countdowns } from './Countdowns';
 import { FocusMini } from './FocusMini';
+import { CarryOver, CheckInCard, DayProgress, RoutinesCard, SupplementsCard, WaterCard } from './TodayHub';
 import { useForecast, useHolidays } from '@/lib/daily';
 import { useMonthPhotos } from '@/lib/monthPhoto';
 import { DOW, MONTHS, WEEKDAYS, dowIndex, parseKey, startOfWeek, dateKey, addDays } from '@/lib/dates';
@@ -18,8 +19,8 @@ import { wmo } from '@/lib/wmo';
 import { ease, stagger, t } from '@/lib/motion';
 
 /*
- * The Briefing: the first thing to read in the morning. Today's sky over this month's photo,
- * the week's weather, the day's plan and countdowns, and the paper.
+ * Today: the home page. Today's sky over this month's photo, what's left from yesterday,
+ * the day's plan on an index card, the check-in, routines, water, vitamins, and the paper.
  */
 
 const greeting = (h: number) => (h < 5 ? 'Good night' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening');
@@ -30,16 +31,20 @@ export function BriefingView() {
   if (!ready) return <div className="min-h-[70vh]" />;
   return (
     <motion.div variants={stagger(0.07)} initial="hidden" animate="shown" className="grid gap-5">
-      <h1 className="sr-only">Briefing</h1>
+      <h1 className="sr-only">Today</h1>
       <motion.div variants={rise}><Hero day={today} /></motion.div>
-      <div className="grid grid-cols-[minmax(0,1fr)_330px] items-start gap-5 max-[980px]:grid-cols-[minmax(0,1fr)]">
-        <motion.div variants={rise} className="max-[980px]:order-2"><MorningPaper day={today} /></motion.div>
-        <motion.aside variants={rise} aria-label="Today" className="grid gap-4 max-[980px]:order-1">
-          <TodayPlan day={today} />
+      <motion.div variants={rise}><DayProgress day={today} /></motion.div>
+      <CarryOver day={today} />
+      <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_330px] items-start gap-5 max-[1180px]:grid-cols-[minmax(0,1fr)_330px] max-[760px]:grid-cols-[minmax(0,1fr)]">
+        <motion.div variants={rise} className="grid gap-5"><TodayPlan day={today} /><CheckInCard day={today} /></motion.div>
+        <motion.div variants={rise} className="grid gap-5"><RoutinesCard day={today} /><WaterCard day={today} /></motion.div>
+        <motion.aside variants={rise} aria-label="More for today" className="grid gap-5 max-[1180px]:col-span-full max-[1180px]:grid-cols-2 max-[760px]:grid-cols-1">
+          <SupplementsCard day={today} />
           <Countdowns />
           <FocusMini />
         </motion.aside>
       </div>
+      <motion.div variants={rise}><MorningPaper day={today} /></motion.div>
     </motion.div>
   );
 }
@@ -66,7 +71,7 @@ function Hero({ day }: { day: string }) {
       <div className="grid min-h-[300px] grid-cols-[minmax(0,1fr)_auto] content-between gap-6 p-7 [text-shadow:0_1px_14px_#0006] max-[760px]:min-h-0 max-[760px]:grid-cols-1 max-[640px]:p-5">
         <div>
           <p className="m-0 text-sm font-semibold opacity-85">{WEEKDAYS[dowIndex(d)]} {d.getDate()} {MONTHS[d.getMonth()]}</p>
-          <h2 className="m-0 mt-1 text-[clamp(34px,5vw,56px)] leading-[1.02] font-extrabold tracking-[-.03em]">{greeting(hour)}</h2>
+          <h2 className="m-0 mt-1 font-serif text-[clamp(34px,5vw,56px)] leading-[1.02] font-bold">{greeting(hour)}</h2>
           {holidays.length > 0 && (
             <p className="m-0 mt-3 inline-flex max-w-full items-center gap-2 rounded-full bg-[#ffffff26] px-3 py-1 text-[13px] backdrop-blur-[8px] [text-shadow:none]">
               <HolidayTag h={holidays[0]} className="text-white!" />{holidays[0].public && <span className="opacity-75">· public holiday</span>}
@@ -130,7 +135,8 @@ function TodayPlan({ day }: { day: string }) {
   const review = dowIndex(d) === 6 ? dateKey(startOfWeek(d)) : dowIndex(d) === 0 && new Date().getHours() < 12 ? dateKey(addDays(startOfWeek(d), -7)) : null;
 
   return (
-    <Card aria-labelledby="plan-title">
+    <Card aria-labelledby="plan-title" className="relative -rotate-[.4deg] bg-[repeating-linear-gradient(var(--panel)_0_43px,color-mix(in_srgb,var(--acc)_14%,transparent)_43px_44px)] pl-11! before:absolute before:inset-y-0 before:left-8 before:w-[1.5px] before:bg-[#e7a7a0] before:content-['']">
+      <svg aria-hidden="true" width="22" height="54" viewBox="0 0 22 54" className="absolute -top-4 right-8"><path d="M7 50V12a4 4 0 0 1 8 0v34a7 7 0 0 1-14 0V8a10 10 0 0 1 20 0v30" fill="none" stroke="#e9a23b" strokeWidth="2.5" strokeLinecap="round" /></svg>
       <CardHeader title="Today’s plan" id="plan-title">
         <span className="text-[12px] text-mute tabular-nums">{list.length ? (open ? `${open} open` : 'all done') : ''}</span>
       </CardHeader>
@@ -141,7 +147,7 @@ function TodayPlan({ day }: { day: string }) {
               className="flex min-h-12 items-center gap-3 border-b border-line/70 last:border-b-0">
               <Check done={!!n.done} onToggle={() => toggleNote(n.id, n.date)} label={`${n.done ? 'Undo' : 'Done'}: ${n.text}`} color={n.color} />
               <button type="button" onClick={() => openEditor(n.id)} className="min-w-0 flex-1 cursor-pointer border-0 bg-transparent p-0 text-left">
-                <span className={cx('block truncate text-[14px] font-medium', n.done ? 'text-mute line-through' : 'text-ink')}>{n.text}</span>
+                <span className={cx('block truncate font-hand text-[18px] leading-tight', n.done ? 'text-mute line-through' : n.id === pri?.id ? 'font-bold text-acc-strong' : 'text-ink')}>{n.text}</span>
                 <span className="block text-[12px] text-mute tabular-nums">{n.id === pri?.id ? 'Priority · ' : ''}{n.time || 'Any time'}</span>
               </button>
             </motion.li>
@@ -152,7 +158,7 @@ function TodayPlan({ day }: { day: string }) {
       )}
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <Button variant="ghost" onClick={() => newNote(day)}><PlusIcon />Add a note</Button>
-        <Link href="/month" className="ml-auto inline-flex min-h-10 items-center gap-1 text-[13px] font-semibold text-acc-strong no-underline hover:underline">Calendar<ArrowRight size={14} aria-hidden /></Link>
+        <Link href="/month" className="ml-auto inline-flex min-h-10 items-center gap-1 text-[13px] font-semibold text-acc-strong no-underline hover:underline">Month<ArrowRight size={14} aria-hidden /></Link>
       </div>
       {review && (
         <Link href={`/review?w=${review}`} className="mt-3 flex min-h-10 items-center justify-between gap-2 rounded-[10px] bg-acc-strong/10 px-3 text-[13px] font-semibold text-acc-strong no-underline transition-colors duration-150 hover:bg-acc-strong/15">

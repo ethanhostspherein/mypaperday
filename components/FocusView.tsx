@@ -1,9 +1,10 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { AnimatePresence, animate, motion, useAnimate, useMotionValue, useReducedMotion, useTransform } from 'motion/react';
 import { usePlanner } from './PlannerProvider';
-import { CheckIcon, PauseIcon, PlayIcon } from './Icons';
+import { CheckIcon, HourglassMark, PauseIcon, PlayIcon } from './Icons';
 import { Button, Card, Seg, cx } from './ui';
 import { fmtTimer } from '@/lib/dates';
 import { ease, t } from '@/lib/motion';
@@ -30,7 +31,7 @@ export function FocusView() {
       <div className="grid justify-items-center gap-2.5">
         <Dial />
         <p className="m-0 min-h-5 text-[13px] text-mute">
-          {timer.running ? 'The sand is running. Pause to change the length.' : rang ? `Done. ${Math.round(timer.len / 60)} min logged.` : 'Pick a length, then turn the hourglass over'}
+          {timer.running ? 'The sand is running. Pause to change the length.' : rang ? `Done. ${Math.round(timer.len / 60)} min logged.` : 'Pick a length, then turn it over. Drag to spin the glass.'}
         </p>
       </div>
       <div className="grid content-center gap-4">
@@ -191,48 +192,29 @@ function SoundControl({ running }: { running: boolean }) {
   );
 }
 
-const GLASS = 'M86 44C86 124 190 162 190 200C190 238 86 276 86 356H314C314 276 210 238 210 200C210 162 314 124 314 44Z';
-const BULB = 148; // px of sand height a full bulb holds
+const Hourglass3D = dynamic(() => import('./Hourglass3D'), {
+  ssr: false,
+  loading: () => <div className="grid size-full place-items-center"><HourglassMark size={96} /></div>,
+});
 
 /**
- * An hourglass. Before a session the sand lies in the bottom bulb; "Turn it over" swings the glass
- * half a turn, and the sand runs from the top bulb into the bottom one as the time goes.
- * Arrow keys (or the length buttons) set the time while it isn't running.
+ * The 3D hourglass. Before a session the sand lies in the bottom bulb; Turn it over swings the glass
+ * end over end, and the sand runs from the top bulb into the bottom one as the time goes.
+ * Arrow keys (or the length buttons) set the time while it isn't running; Enter turns it over.
  */
 function Dial() {
   const { timer, setTimerLength, toggleTimer } = usePlanner();
   const reduce = useReducedMotion();
-  const [shell, animateShell] = useAnimate<HTMLDivElement>();
-  const turn = useMotionValue(0);
-
-  // how much sand is still up top: idle and finished glasses have it all at the bottom
   const fresh = !timer.running && timer.left === timer.len;
-  const top = fresh || timer.left === 0 ? 0 : timer.left / timer.len;
-  const shown = useMotionValue(top);
-  useEffect(() => {
-    if (reduce) { shown.jump(top); return; }
-    const c = animate(shown, top, timer.running ? { duration: 0.25, ease: 'linear' } : t.base);
-    return () => c.stop();
-  }, [top, timer.running, reduce, shown]);
-  const topY = useTransform(shown, f => 196 - BULB * f);
-  const topH = useTransform(shown, f => BULB * f);
-  const botY = useTransform(shown, f => 356 - BULB * (1 - f));
-  const botH = useTransform(shown, f => BULB * (1 - f));
-  const mound = useTransform(shown, f => { const y = 356 - BULB * (1 - f); return `M120 ${y}Q200 ${y - 22} 280 ${y}Z`; });
+  const fill = fresh || timer.left === 0 ? 0 : timer.left / timer.len;
 
-  // starting from a fresh glass: it is turned over first (the full bottom bulb swings up to the top)
+  // starting from a fresh glass turns it over
+  const [flipAt, setFlipAt] = useState(0);
   const was = useRef(timer.running);
   useEffect(() => {
-    if (timer.running && !was.current && !reduce && timer.left >= timer.len - 1) {
-      turn.set(180);
-      animate(turn, 0, { duration: 0.7, ease: [0.5, 0, 0.2, 1] });
-    }
-    // finished: a little wobble, like the glass being set down
-    if (was.current && !timer.running && timer.left === 0 && shell.current && !reduce) {
-      animateShell(shell.current, { rotate: [0, -3, 3, -2, 2, 0] }, { duration: 0.6, ease: [0.3, 0, 0.3, 1] });
-    }
+    if (timer.running && !was.current && timer.left >= timer.len - 1) setFlipAt(Date.now());
     was.current = timer.running;
-  }, [timer.running, timer.left]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [timer.running, timer.left, timer.len]);
 
   const key = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleTimer(); return; }
@@ -245,51 +227,19 @@ function Dial() {
   };
 
   return (
-    <div ref={shell} className="w-[min(340px,100%)] max-[860px]:w-[min(220px,60vw)]">
-      <motion.svg
-        className="group/glass block aspect-[4/5] w-full cursor-pointer overflow-visible select-none focus-visible:outline-none"
-        style={{ rotate: turn }}
-        viewBox="0 0 400 400"
-        role="slider"
-        tabIndex={0}
-        aria-label="Focus length in minutes. Enter turns the hourglass over."
-        aria-valuemin={1}
-        aria-valuemax={90}
-        aria-valuenow={Math.round(timer.len / 60)}
-        aria-valuetext={timer.running ? `${fmtTimer(timer.left)} left` : `${Math.round(timer.len / 60)} minutes`}
-        onClick={() => { if (!timer.running) toggleTimer(); }}
-        onKeyDown={key}
-      >
-        <defs>
-          <clipPath id="glass-in"><path d={GLASS} /></clipPath>
-          <linearGradient id="wood" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#9a7650" /><stop offset="1" stopColor="#6e5134" /></linearGradient>
-          <filter id="glass-shadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="12" stdDeviation="12" floodColor="#3c2d19" floodOpacity=".28" /></filter>
-        </defs>
-        <g filter="url(#glass-shadow)">
-          {/* the frame: two caps and three posts */}
-          <rect x="72" y="40" width="9" height="320" rx="4" fill="url(#wood)" />
-          <rect x="319" y="40" width="9" height="320" rx="4" fill="url(#wood)" />
-          <rect x="196" y="40" width="8" height="10" fill="url(#wood)" />
-          {/* glass and sand */}
-          <path d={GLASS} fill="color-mix(in srgb, var(--paper) 55%, #dfeef0)" opacity=".85" />
-          <g clipPath="url(#glass-in)">
-            <motion.rect x="80" width="240" fill="#e9a23b" style={{ y: topY, height: topH }} />
-            <motion.rect x="80" width="240" fill="#e9a23b" style={{ y: botY, height: botH }} />
-            <motion.path d={mound} fill="#e9a23b" />
-            {timer.running && timer.left > 0 && (
-              <motion.line
-                x1="200" x2="200" y1="196" y2="356" stroke="#d48f2a" strokeWidth="3" strokeDasharray="6 5"
-                animate={reduce ? undefined : { strokeDashoffset: [0, -22] }}
-                transition={{ duration: 0.5, ease: 'linear', repeat: Infinity }}
-              />
-            )}
-          </g>
-          <path d={GLASS} fill="none" stroke="var(--ink)" strokeOpacity=".55" strokeWidth="3" className="group-focus-visible/glass:stroke-acc group-focus-visible/glass:[stroke-opacity:1] group-focus-visible/glass:[stroke-width:5]" />
-          <path d="M108 70C112 120 160 150 176 176" fill="none" stroke="#fff" strokeOpacity=".6" strokeWidth="5" strokeLinecap="round" />
-          <rect x="56" y="20" width="288" height="26" rx="8" fill="url(#wood)" />
-          <rect x="56" y="354" width="288" height="26" rx="8" fill="url(#wood)" />
-        </g>
-      </motion.svg>
+    <div
+      role="slider"
+      tabIndex={0}
+      aria-label="Focus length in minutes. Enter turns the hourglass over."
+      aria-valuemin={1}
+      aria-valuemax={90}
+      aria-valuenow={Math.round(timer.len / 60)}
+      aria-valuetext={timer.running ? `${fmtTimer(timer.left)} left` : `${Math.round(timer.len / 60)} minutes`}
+      onKeyDown={key}
+      onDoubleClick={() => { if (!timer.running) toggleTimer(); }}
+      className="aspect-[4/5] w-[min(380px,100%)] rounded-3xl focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-acc max-[860px]:w-[min(250px,64vw)]"
+    >
+      <Hourglass3D fill={fill} running={timer.running} flipAt={flipAt} still={!!reduce} />
     </div>
   );
 }
