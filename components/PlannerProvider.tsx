@@ -5,6 +5,7 @@ import { addDays, dateKey, fmtTimer } from '@/lib/dates';
 import { occursOn, type Repeat } from '@/lib/repeat';
 import { SAMPLE_NOTES } from '@/lib/config';
 import { ShellToast } from './ShellToast';
+import { ringChime, unlockAudio } from '@/lib/ambient';
 export type { Repeat } from '@/lib/repeat';
 
 export const COLORS = ['yellow', 'pink', 'blue', 'green', 'orange'] as const;
@@ -145,7 +146,6 @@ export function PlannerProvider({ children }: { children: ReactNode }) {
   const endRef = useRef(0);
   const notesRef = useRef(notes);
   notesRef.current = notes;
-  const audio = useRef<AudioContext | null>(null);
 
   const showToast = useCallback((text: string, action?: Toast['action']) => setToast({ id: Date.now(), text, action }), []);
 
@@ -308,29 +308,11 @@ export function PlannerProvider({ children }: { children: ReactNode }) {
   );
 
   // ---- focus timer ----
-  const chime = () => {
-    const a = audio.current;
-    try { navigator.vibrate?.([120, 80, 120]); } catch {}
-    if (!a) return;
-    try {
-      a.resume?.();
-      [660, 880, 990].forEach((f, i) => {
-        const o = a.createOscillator(), g = a.createGain();
-        o.frequency.value = f;
-        o.connect(g);
-        g.connect(a.destination);
-        const t = a.currentTime + i * 0.22;
-        g.gain.setValueAtTime(0.0001, t);
-        g.gain.exponentialRampToValueAtTime(0.25, t + 0.02);
-        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.5);
-        o.start(t);
-        o.stop(t + 0.55);
-      });
-    } catch {}
-  };
+  // the end-of-session sound the person picked on the Focus page (desk bell by default)
+  const chime = () => ringChime();
 
   const toggleTimer = useCallback(() => {
-    try { audio.current ||= new AudioContext(); audio.current.resume?.(); } catch {}
+    unlockAudio();
     setTimer(t => {
       if (t.running) return { ...t, running: false, left: Math.max(0, (endRef.current - Date.now()) / 1000) };
       const left = t.left <= 0 ? t.len : t.left;

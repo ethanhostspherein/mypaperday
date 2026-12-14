@@ -117,3 +117,49 @@ main:has([data-week]) { max-width: 1680px; }
 @media (prefers-reduced-motion: reduce) {
   .sky, .sky *, .wx, .wx * { animation: none !important; }
 }
+
+/* the sound deck on the Focus page (components/SoundDeck.tsx): a dark anodised mixer with walnut cheeks,
+   raised keys that sink when pressed, a green LED, and faders with a ribbed cap */
+.deck {
+  background:
+    linear-gradient(90deg, #5a3a22 0 7px, transparent 7px calc(100% - 7px), #5a3a22 calc(100% - 7px)),
+    linear-gradient(180deg, #34312c, #23211d);
+  box-shadow: inset 0 1px 0 #ffffff1a, inset 0 -2px 4px #0006, 0 10px 22px -14px #000a, 0 2px 4px -2px #0005;
+  padding-inline: 14px;
+}
+.deck-key {
+  color: #d9d2c4;
+  background: linear-gradient(180deg, #4a4640, #3a3732);
+  box-shadow: inset 0 1px 0 #ffffff24, 0 2px 0 #1a1815, 0 3px 6px -2px #000a;
+  transition: transform .12s ease-out, box-shadow .12s ease-out, background .2s;
+}
+.deck-key:has(> button:active) { transform: translateY(2px); box-shadow: inset 0 1px 0 #ffffff14, 0 0 0 #1a1815, 0 1px 2px #0008; }
+.deck-key.is-on { color: #fff6e6; background: linear-gradient(180deg, #57524a, #45413b); box-shadow: inset 0 1px 0 #ffffff2e, inset 0 0 0 1px #ffd59a33, 0 1px 0 #1a1815, 0 2px 4px -1px #0009; transform: translateY(1px); }
+.deck-key > button:focus-visible { outline: 2px solid #ffd59a; outline-offset: 2px; }
+.deck-led { width: 6px; height: 6px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #6b6b62, #2b2b27); box-shadow: inset 0 1px 1px #0008; }
+.deck-key.is-on .deck-led { background: radial-gradient(circle at 35% 35%, #d8ffcf, #45d14a 55%, #1d7a22); box-shadow: 0 0 6px 1px #52e05899, 0 0 2px #b9ffb0; }
+.fader { -webkit-appearance: none; appearance: none; height: 18px; background: transparent; cursor: pointer; margin: 0; }
+.fader::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(180deg, #111, #2e2c28); box-shadow: inset 0 1px 1px #000, 0 1px 0 #ffffff14; }
+.fader::-moz-range-track { height: 4px; border-radius: 2px; background: #1b1a17; box-shadow: inset 0 1px 1px #000; }
+.fader::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 12px; height: 16px; margin-top: -6px; border-radius: 3px; border: 0;
+  background: repeating-linear-gradient(90deg, #e9e4da 0 1px, #b9b2a5 1px 2px), linear-gradient(#f1ede5, #a49d90);
+  box-shadow: 0 2px 3px #000a, inset 0 1px 0 #fff;
+}
+.fader::-moz-range-thumb { width: 12px; height: 16px; border-radius: 3px; border: 0; background: repeating-linear-gradient(90deg, #e9e4da 0 1px, #b9b2a5 1px 2px); box-shadow: 0 2px 3px #000a; }
+.fader:focus-visible { outline: 2px solid #ffd59a; outline-offset: 2px; border-radius: 4px; }
+@media (prefers-reduced-motion: reduce) { .deck-key { transition: none; } }
+/* three little level bars in the "now playing" control */
+.eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 12px; }
+.eq i { width: 3px; height: 100%; border-radius: 1px; background: #8fd18f; transform-origin: bottom; animation: eq-bounce 0.9s ease-in-out infinite; }
+.eq i:nth-child(2) { animation-delay: -.3s; } .eq i:nth-child(3) { animation-delay: -.6s; }
+@keyframes eq-bounce { 0%, 100% { transform: scaleY(.3); } 50% { transform: scaleY(1); } }
+@media (prefers-reduced-motion: reduce) { .eq i { animation: none; transform: scaleY(.6); } }
+/* full-screen focus (components/FocusFullscreen.tsx): a walnut desk at night under a warm lamp */
+.focus-night {
+  background:
+    radial-gradient(ellipse 60% 55% at 30% 42%, #ffcf8a2e, transparent 70%),
+    radial-gradient(ellipse 120% 80% at 50% 120%, #00000080, transparent 60%),
+    repeating-linear-gradient(92deg, #ffffff05 0 2px, transparent 2px 9px, #00000012 9px 10px, transparent 10px 23px),
+    linear-gradient(180deg, #1b1612 0%, #2a1e15 55%, #3a2717 100%);
+}

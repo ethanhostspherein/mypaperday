@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { AnimatePresence, animate, motion, useAnimate, useMotionValue, useReducedMotion, useTransform } from 'motion/react';
 import { usePlanner } from './PlannerProvider';
@@ -8,7 +8,9 @@ import { CheckIcon, HourglassMark, PauseIcon, PlayIcon } from './Icons';
 import { Button, Card, Seg, cx } from './ui';
 import { fmtTimer } from '@/lib/dates';
 import { ease, t } from '@/lib/motion';
-import { Ambient, SOUNDS, loadSoundPrefs, saveSoundPrefs, type SoundKind, type SoundPrefs } from '@/lib/ambient';
+import { SoundDeck } from './SoundDeck';
+import { FocusFullscreen } from './FocusFullscreen';
+import { Maximize2 } from 'lucide-react';
 import { FocusStats } from './FocusStats';
 import { FocusTaskPicker } from './FocusTaskPicker';
 
@@ -19,6 +21,8 @@ const STILL = { opacity: 1, transition: t.quick };
 
 export function FocusView() {
   const { ready, timer, toggleTimer, resetTimer, setTimerLength, setTimerTask, notes, today, sessions, toggleNote } = usePlanner();
+  const [big, setBig] = useState(false);
+  const closeBig = useCallback(() => setBig(false), []);
   if (!ready) return <div className="min-h-[70vh]" />;
 
   const task = notes.find(n => n.id === timer.taskId);
@@ -36,7 +40,12 @@ export function FocusView() {
       </div>
       <div className="grid content-center gap-4">
         <Card className="p-[26px]">
-          <h1 className="m-0 text-xl font-bold">Focus</h1>
+          <div className="flex items-center justify-between gap-2">
+            <h1 className="m-0 text-xl font-bold">Focus</h1>
+            <Button variant="ghost" onClick={() => setBig(true)} className="min-h-9 px-3 text-[13px]" aria-label="Full screen focus">
+              <Maximize2 size={14} />Full screen
+            </Button>
+          </div>
           <motion.div
             aria-live="off"
             initial={false}
@@ -81,7 +90,7 @@ export function FocusView() {
               </Button>
             )}
           </div>
-          <SoundControl running={timer.running} />
+          <SoundDeck />
           <h2 className="mt-5 mb-2 flex justify-between border-t border-line pt-[18px] text-sm font-semibold">
             Recent sessions <small className="font-medium text-mute">{todayMins} min today</small>
           </h2>
@@ -110,84 +119,7 @@ export function FocusView() {
         </Card>
         <FocusStats sessions={sessions} />
       </div>
-    </div>
-  );
-}
-
-/**
- * Background sound picker. Sound plays while the timer runs, or any time with "Play now".
- * The AudioContext is only created inside a user gesture (first click/keypress on the page once a sound is chosen).
- */
-function SoundControl({ running }: { running: boolean }) {
-  const engine = useRef<Ambient | null>(null);
-  const [prefs, setPrefs] = useState<SoundPrefs>({ kind: 'off', volume: 0.5 });
-  const [loaded, setLoaded] = useState(false);
-  const [playNow, setPlayNow] = useState(false);
-  const [unlocked, setUnlocked] = useState(false);
-
-  const get = () => (engine.current ??= new Ambient());
-  const unlock = () => {
-    const e = get();
-    e.unlock();
-    if (e.unlocked) setUnlocked(true);
-  };
-
-  useEffect(() => { setPrefs(loadSoundPrefs()); setLoaded(true); }, []);
-  useEffect(() => { if (loaded) saveSoundPrefs(prefs); }, [loaded, prefs]);
-  useEffect(() => () => { engine.current?.dispose(); engine.current = null; }, []);
-
-  // Browsers only allow audio after a gesture: the first click or key anywhere (e.g. on Start) creates the context.
-  useEffect(() => {
-    if (unlocked || prefs.kind === 'off') return;
-    const on = () => unlock();
-    document.addEventListener('pointerdown', on, true);
-    document.addEventListener('keydown', on, true);
-    return () => { document.removeEventListener('pointerdown', on, true); document.removeEventListener('keydown', on, true); };
-  }, [unlocked, prefs.kind]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const active = prefs.kind !== 'off' && (running || playNow);
-  useEffect(() => { engine.current?.setVolume(prefs.volume); }, [prefs.volume, unlocked]);
-  useEffect(() => { engine.current?.play(active ? prefs.kind : 'off'); }, [active, prefs.kind, unlocked]);
-
-  const pick = (kind: SoundKind) => {
-    if (kind !== 'off') unlock();
-    else setPlayNow(false);
-    setPrefs(p => ({ ...p, kind }));
-  };
-
-  return (
-    <div className="mt-3.5 grid gap-2 border-t border-line pt-3.5">
-      <div className="flex min-h-7 items-center justify-between gap-2.5">
-        <span className="text-xs font-semibold text-mute" id="sound-lab">Background sound</span>
-        {prefs.kind !== 'off' && (!running || playNow) && (
-          <Button variant="link" type="button" className="p-0.5 pointer-coarse:min-h-11 pointer-coarse:px-2" aria-pressed={playNow} onClick={() => { unlock(); setPlayNow(v => !v); }}>
-            {playNow ? 'Stop' : 'Play now'}
-          </Button>
-        )}
-      </div>
-      <Seg
-        id="focus-sound"
-        label="Background sound"
-        options={SOUNDS.map(s => s.id)}
-        value={prefs.kind}
-        onChange={pick}
-        render={k => <span className="text-[13px]">{SOUNDS.find(s => s.id === k)?.label}</span>}
-        className="[&>button]:px-1.5"
-      />
-      <label className="flex min-h-8 items-center gap-2.5 text-mute">
-        <span className="sr-only">Volume</span>
-        <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M2 6h3l4-3v10L5 10H2z" fill="currentColor" /></svg>
-        <input
-          type="range" min={0} max={1} step={0.05} value={prefs.volume}
-          disabled={prefs.kind === 'off'}
-          aria-valuetext={`${Math.round(prefs.volume * 100)}%`}
-          onChange={e => setPrefs(p => ({ ...p, volume: Number(e.target.value) }))}
-          className="m-0 h-6 flex-1 cursor-pointer accent-acc-strong disabled:cursor-default disabled:opacity-45"
-        />
-      </label>
-      <p className="m-0 text-xs text-mute" aria-live="polite">
-        {prefs.kind === 'off' ? 'Plays while the timer runs.' : active ? `${SOUNDS.find(s => s.id === prefs.kind)?.label} is playing.` : 'Starts with the timer.'}
-      </p>
+      <FocusFullscreen open={big} onClose={closeBig} />
     </div>
   );
 }
