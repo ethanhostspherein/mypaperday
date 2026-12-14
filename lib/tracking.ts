@@ -59,13 +59,30 @@ export const setJournal = (day: string, text: string) =>
 
 /* ---------- countdowns ---------- */
 
-export type Countdown = { id: string; title: string; date: string };
+/** `yearly`: a birthday or anniversary. `date` is the first one (the year may be a guess, used for “turns N”). */
+export type Countdown = { id: string; title: string; date: string; yearly?: boolean };
 export const COUNTDOWNS = createStore<Countdown[]>('tackday.countdowns.v1', []);
 export const useCountdowns = COUNTDOWNS.use;
-export const addCountdown = (title: string, date: string) => {
+export const addCountdown = (title: string, date: string, yearly = false) => {
   const t = title.trim().slice(0, 60);
-  if (t && /^\d{4}-\d{2}-\d{2}$/.test(date)) COUNTDOWNS.set(l => [...l, { id: uid(), title: t, date }].sort((a, b) => a.date.localeCompare(b.date)));
+  if (t && /^\d{4}-\d{2}-\d{2}$/.test(date)) COUNTDOWNS.set(l => [...l, { id: uid(), title: t, date, ...(yearly ? { yearly } : {}) }].sort((a, b) => a.date.localeCompare(b.date)));
 };
+
+const isLeap = (y: number) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+/** A yearly date's day in year `y` (29 Feb falls on the 28th in other years). */
+export const yearlyIn = (date: string, y: number) => {
+  const md = date.slice(5);
+  return `${y}-${md === '02-29' && !isLeap(y) ? '02-28' : md}`;
+};
+/** The next time a yearly date comes round, today included. */
+export const nextYearly = (date: string, today: string) => {
+  const y = Number(today.slice(0, 4));
+  const k = yearlyIn(date, y);
+  return k >= today ? k : yearlyIn(date, y + 1);
+};
+/** Birthdays and anniversaries that fall on a day. */
+export const yearlyOn = (list: Countdown[], k: string) =>
+  list.filter(c => c.yearly && c.date.slice(0, 4) <= k.slice(0, 4) && yearlyIn(c.date, Number(k.slice(0, 4))) === k);
 export const removeCountdown = (id: string) => COUNTDOWNS.set(l => l.filter(c => c.id !== id));
 
 /** Whole days from `from` to `to` (local dates, DST-safe). */

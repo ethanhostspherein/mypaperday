@@ -3,7 +3,7 @@ import {
   Newspaper,
   ArrowDownWideNarrow, ArrowRightLeft, Bell, BookOpen, CalendarDays, Camera, Check, ChevronLeft as ChevL,
   ChevronRight as ChevR, LayoutGrid, ListChecks, Pause, Pencil, Pin, Play, Plus, Printer, Repeat, Search,
-  SlidersHorizontal, Star, Timer, X, Sun, Hourglass, PanelsTopLeft, Mic, Paperclip, Droplet, Share2, Stamp,
+  SlidersHorizontal, Star, Timer, X, Sun, Hourglass, PanelsTopLeft, Mic, Paperclip, Droplet, Share2, Stamp, NotebookPen,
 } from 'lucide-react';
 
 /**
@@ -48,6 +48,7 @@ export const ClipIcon = icon(Paperclip);
 export const DropIcon = icon(Droplet);
 export const ShareIcon = icon(Share2);
 export const StampIcon = icon(Stamp);
+export const JournalIcon = icon(NotebookPen);
 
 /** A small hourglass in a wooden frame: the focus timer's mark. */
 export const HourglassMark = ({ size = 40 }: { size?: number }) => (

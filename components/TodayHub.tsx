@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
+import { useT } from '@/lib/i18n';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Minus, Plus, X } from 'lucide-react';
 import { usePlanner } from './PlannerProvider';
@@ -138,11 +139,12 @@ export function RoutinesCard({ day }: { day: string }) {
   const items = r[kind];
   const done = r.done[day] ?? [];
   const count = items.filter(i => done.includes(i.id)).length;
+  const tr = useT();
 
   return (
     <Card aria-labelledby="routine-title">
       <CardHeader title="Routines" id="routine-title" meta={items.length ? `${count}/${items.length}` : undefined} />
-      <Seg id="routine-kind" label="Which routine" options={['morning', 'evening'] as const} value={kind} onChange={setKind} render={v => (v === 'morning' ? 'Morning' : 'Evening')} className="mb-3" />
+      <Seg id="routine-kind" label="Which routine" options={['morning', 'evening'] as const} value={kind} onChange={setKind} render={v => tr(v === 'morning' ? 'Morning' : 'Evening')} className="mb-3" />
       <ul className="m-0 grid list-none p-0">
         <AnimatePresence initial={false}>
           {items.map(i => {

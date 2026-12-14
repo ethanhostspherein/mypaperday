@@ -7,6 +7,8 @@ import { usePlanner } from './PlannerProvider';
 import { Button, Card, CardHeader, Check, cx } from './ui';
 import { PlusIcon } from './Icons';
 import { HolidayTag, JournalLine, WeatherIcon } from './DailyBits';
+import { Mark, festivalKind } from './Marks';
+import { useDayName, useT } from '@/lib/i18n';
 import { WeatherSky, useTodaySky } from './WeatherSky';
 import { MorningPaper } from './MorningPaper';
 import { Countdowns } from './Countdowns';
@@ -60,6 +62,8 @@ function Hero({ day }: { day: string }) {
   const todayW = forecast?.days.find(x => x.day === day);
   const week = forecast?.days.filter(x => x.day >= day).slice(0, 7) ?? [];
   const hour = new Date().getHours();
+  const tr = useT();
+  const dayName = useDayName();
 
   return (
     <section aria-label="Today’s weather" className="relative isolate overflow-hidden rounded-2xl bg-[#3b4a57] text-white shadow-card">
@@ -71,11 +75,11 @@ function Hero({ day }: { day: string }) {
 
       <div className="grid min-h-[300px] grid-cols-[minmax(0,1fr)_auto] content-between gap-6 p-7 [text-shadow:0_1px_14px_#0006] max-[760px]:min-h-0 max-[760px]:grid-cols-1 max-[640px]:p-5">
         <div>
-          <p className="m-0 text-sm font-semibold opacity-85">{WEEKDAYS[dowIndex(d)]} {d.getDate()} {MONTHS[d.getMonth()]}</p>
-          <h2 className="m-0 mt-1 font-serif text-[clamp(34px,5vw,56px)] leading-[1.02] font-bold">{greeting(hour)}</h2>
+          <p className="m-0 text-sm font-semibold opacity-85">{dayName(d)}</p>
+          <h2 className="m-0 mt-1 font-serif text-[clamp(34px,5vw,56px)] leading-[1.02] font-bold">{tr(greeting(hour))}</h2>
           {holidays.length > 0 && (
             <p className="m-0 mt-3 inline-flex max-w-full items-center gap-2 rounded-full bg-[#ffffff26] px-3 py-1 text-[13px] backdrop-blur-[8px] [text-shadow:none]">
-              <HolidayTag h={holidays[0]} className="text-white!" />{holidays[0].public && <span className="opacity-75">· public holiday</span>}
+              {festivalKind(holidays[0].name) && <Mark kind={festivalKind(holidays[0].name)!} size={18} />}<HolidayTag h={holidays[0]} className="text-white!" />{holidays[0].public && <span className="opacity-75">· public holiday</span>}
             </p>
           )}
         </div>

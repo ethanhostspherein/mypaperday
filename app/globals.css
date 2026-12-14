@@ -31,9 +31,9 @@
   --color-note-green: var(--green);
   --color-note-orange: var(--orange);
 
-  --font-sans: var(--font-figtree), system-ui, sans-serif;
+  --font-sans: var(--font-figtree), var(--font-deva), system-ui, sans-serif;
   --font-hand: var(--font-kalam), 'Segoe Print', cursive;
-  --font-serif: var(--font-fraunces), Georgia, serif;
+  --font-serif: var(--font-fraunces), var(--font-deva), Georgia, serif;
 
   --shadow-card: 0 1px 2px #0000000a, 0 8px 24px -14px #00000033;
   --shadow-card-hover: 0 2px 4px #0000000d, 0 16px 32px -14px #00000040;

@@ -3,6 +3,7 @@ import { motion } from 'motion/react';
 import { forwardRef } from 'react';
 import { CheckIcon } from './Icons';
 import { t } from '@/lib/motion';
+import { useT } from '@/lib/i18n';
 
 /**
  * Shared building blocks. Every area uses these rather than restyling its own buttons,
@@ -104,6 +105,8 @@ export function Card({ className, interactive, ...p }: React.HTMLAttributes<HTML
 
 /** Card title row: title left, optional meta/actions right, on one baseline. */
 export function CardHeader({ title, meta, children, id, as: H = 'h2' }: { title: React.ReactNode; meta?: React.ReactNode; children?: React.ReactNode; id?: string; as?: 'h1' | 'h2' | 'h3' }) {
+  const tr = useT();
+  if (typeof title === 'string') title = tr(title);
   return (
     <header className="mb-4 flex min-h-8 items-center gap-3">
       <H id={id} className="m-0 text-[15px] font-semibold tracking-[-0.01em] text-ink">{title}</H>
@@ -115,6 +118,8 @@ export function CardHeader({ title, meta, children, id, as: H = 'h2' }: { title:
 
 /** A page's title row: big title (with optional count) left, controls right; wraps on phones. */
 export function PageHeader({ title, count, children }: { title: React.ReactNode; count?: number; children?: React.ReactNode }) {
+  const tr = useT();
+  if (typeof title === 'string') title = tr(title);
   return (
     <div className="mb-5 flex flex-wrap items-center gap-3">
       <h1 className="m-0 mr-auto flex items-center gap-2.5 text-[clamp(24px,3vw,32px)] font-bold leading-[1.1] tracking-[-0.02em]">

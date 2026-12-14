@@ -1,6 +1,6 @@
 import { PREFS_BOOT } from '@/lib/prefs';
 import type { Metadata, Viewport } from 'next';
-import { Figtree, Fraunces, Kalam } from 'next/font/google';
+import { Figtree, Fraunces, Kalam, Noto_Sans_Devanagari } from 'next/font/google';
 import './globals.css';
 import { PlannerProvider } from '@/components/PlannerProvider';
 import { Header } from '@/components/Header';
@@ -9,6 +9,8 @@ import { MotionRoot } from '@/components/MotionRoot';
 
 const figtree = Figtree({ subsets: ['latin'], variable: '--font-figtree' });
 const fraunces = Fraunces({ subsets: ['latin'], weight: ['500', '700'], variable: '--font-fraunces' });
+// Hindi text in the plain font (Kalam already covers handwriting in Devanagari)
+const deva = Noto_Sans_Devanagari({ subsets: ['devanagari'], weight: ['400', '600', '700'], variable: '--font-deva' });
 const kalam = Kalam({ subsets: ['latin', 'devanagari'], weight: ['400', '700'], variable: '--font-kalam' });
 
 export const metadata: Metadata = {
@@ -26,7 +28,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning className={`${figtree.variable} ${fraunces.variable} ${kalam.variable}`}>
+    <html lang="en" suppressHydrationWarning className={`${figtree.variable} ${fraunces.variable} ${kalam.variable} ${deva.variable}`}>
       <head>
         {/* a saved Light/Dark choice applies before first paint */}
         <script dangerouslySetInnerHTML={{ __html: PREFS_BOOT }} />

@@ -1,4 +1,5 @@
 'use client';
+import { useT } from '@/lib/i18n';
 import { AnimatePresence, motion } from 'motion/react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { usePlanner } from './PlannerProvider';
@@ -40,6 +41,7 @@ function Chip({ kind, className, children }: { kind: keyof typeof CHIP_KIND; cla
 /** One line, plain words: “Lunch with Sam tomorrow 1pm #pink”. */
 export function QuickAdd({ open, setOpen, voice, onVoiceUsed }: { open: boolean; setOpen: (o: boolean) => void; voice?: boolean; onVoiceUsed?: () => void }) {
   const { addNote, selected, today, openEditor, newNote, showToast, enableReminders, ready } = usePlanner();
+  const tr = useT();
   const [text, setText] = useState('');
   const close = useCallback(() => { setOpen(false); setText(''); }, [setOpen]);
   const box = usePopover(open, close);
@@ -78,7 +80,7 @@ export function QuickAdd({ open, setOpen, voice, onVoiceUsed }: { open: boolean;
         aria-label="Jot a note"
         className="bg-gold! text-gold-ink! shadow-[0_6px_14px_-8px_#b9781a99]! max-[860px]:px-3 max-[420px]:w-10 max-[420px]:px-0"
       >
-        <PlusIcon width={16} height={16} /><span className="max-[420px]:sr-only">Jot a note</span>
+        <PlusIcon width={16} height={16} /><span className="max-[420px]:sr-only">{tr('Jot a note')}</span>
       </Button>
       <AnimatePresence>
         {open && (

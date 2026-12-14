@@ -1,6 +1,7 @@
 'use client';
 import { useSyncExternalStore } from 'react';
 import type { ThemeId } from './photos';
+import type { Lang } from './i18n';
 import { isCountry, type Country, type NewsSection, type Place } from './sources';
 
 /** Look-and-feel and daily-feed settings, kept on this device. */
@@ -19,6 +20,8 @@ export type Prefs = {
   observances: boolean;
   /** animate today's weather over the calendar photo */
   sky: boolean;
+  /** the words on screen: English or Hindi */
+  lang: Lang;
 };
 
 const KEY = 'tackday.prefs.v1';
@@ -34,7 +37,7 @@ function guessCountry(): Country {
   return 'IN';
 }
 
-const BASE: Prefs = { theme: 'coast', appearance: 'system', place: null, units: 'c', news: ['world', 'india', 'tech'], country: 'IN', observances: false, sky: true };
+const BASE: Prefs = { theme: 'coast', appearance: 'system', place: null, units: 'c', news: ['world', 'india', 'tech'], country: 'IN', observances: false, sky: true, lang: 'en' };
 let current: Prefs = BASE;
 let loaded = false;
 const subs = new Set<() => void>();
@@ -44,7 +47,9 @@ function load() {
   loaded = true;
   let saved: Partial<Prefs> = {};
   try { saved = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch {}
-  current = { ...BASE, country: guessCountry(), ...saved };
+  const country = guessCountry();
+  // in India the festivals (Diwali, Holi, Raksha Bandhan…) are most of what people want to see
+  current = { ...BASE, country, observances: country === 'IN', ...saved };
 }
 
 export function applyAppearance(a: Appearance) {
@@ -60,6 +65,7 @@ export function setPrefs(patch: Partial<Prefs>) {
   current = { ...current, ...patch };
   try { localStorage.setItem(KEY, JSON.stringify(current)); } catch {}
   if (patch.appearance) applyAppearance(current.appearance);
+  if (patch.lang) document.documentElement.lang = current.lang === 'hi' ? 'hi' : 'en';
   subs.forEach(f => f());
 }
 
@@ -74,4 +80,4 @@ export function usePrefs(): Prefs {
 }
 
 /** Runs before first paint (inlined in <head>) so a dark page never flashes light. */
-export const PREFS_BOOT = `try{var p=JSON.parse(localStorage.getItem('${KEY}')||'{}');if(p.appearance==='light'||p.appearance==='dark'){document.documentElement.style.colorScheme=p.appearance;document.documentElement.dataset.scheme=p.appearance}}catch(e){}`;
+export const PREFS_BOOT = `try{var p=JSON.parse(localStorage.getItem('${KEY}')||'{}');if(p.appearance==='light'||p.appearance==='dark'){document.documentElement.style.colorScheme=p.appearance;document.documentElement.dataset.scheme=p.appearance}if(p.lang==='hi')document.documentElement.lang='hi'}catch(e){}`;

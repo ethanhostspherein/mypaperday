@@ -5,8 +5,9 @@ import { motion } from 'motion/react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { usePlanner } from './PlannerProvider';
-import { BookIcon, CalendarIcon, DeskIcon, HourglassIcon, Logo, MicIcon, SearchIcon, SunIcon } from './Icons';
+import { BookIcon, CalendarIcon, DeskIcon, HourglassIcon, JournalIcon, Logo, MicIcon, SearchIcon, SunIcon } from './Icons';
 import { voiceSupported } from '@/lib/voice';
+import { useT } from '@/lib/i18n';
 import { InstallApp } from './InstallApp';
 import { QuickAdd } from './QuickAdd';
 import { Settings } from './Settings';
@@ -17,6 +18,7 @@ const TABS = [
   { href: '/today', label: 'Today', Icon: SunIcon },
   { href: '/month', label: 'Month', Icon: CalendarIcon },
   { href: '/diary', label: 'Diary', Icon: BookIcon },
+  { href: '/journal', label: 'Journal', Icon: JournalIcon },
   { href: '/desk', label: 'Desk', Icon: DeskIcon },
   { href: '/focus', label: 'Focus', Icon: HourglassIcon },
 ];
@@ -28,6 +30,7 @@ export function Header() {
   const path = usePathname();
   const router = useRouter();
   const { select, ready, today, openEditor } = usePlanner();
+  const tr = useT();
   const [adding, setAdding] = useState(false);
   const [voice, setVoice] = useState(false);
   const [canTalk, setCanTalk] = useState(false);
@@ -97,9 +100,9 @@ export function Header() {
               <Link
                 key={href}
                 href={href}
-                aria-label={label}
+                aria-label={tr(label)}
                 aria-current={on ? 'page' : undefined}
-                title={`${label} (${i + 1})`}
+                title={`${tr(label)} (${i + 1})`}
                 className={cx(
                   'relative flex min-h-[38px] items-center gap-2 rounded-[9px] px-3 text-sm font-medium no-underline transition-colors duration-150',
                   'max-[860px]:flex-1 max-[860px]:justify-center max-[860px]:px-2',
@@ -109,7 +112,7 @@ export function Header() {
                 {/* one pill slides between tabs, so the eye follows where you went */}
                 {on && <motion.span layoutId="navpill" transition={{ type: 'spring', bounce: 0, duration: 0.32 }} className="absolute inset-0 rounded-[9px] bg-acc shadow-[0_1px_3px_#0000001f]" aria-hidden="true" />}
                 <Icon className="relative" />
-                <span className="relative max-[480px]:hidden">{label}</span>
+                <span className="relative max-[480px]:hidden">{tr(label)}</span>
               </Link>
             );
           })}

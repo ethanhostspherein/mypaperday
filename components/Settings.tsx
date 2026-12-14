@@ -15,7 +15,7 @@ const APPEARANCES = ['system', 'light', 'dark'] as const satisfies readonly Appe
 const HINT = 'mt-2 mb-0 text-[13px] leading-snug text-mute text-pretty';
 
 export function Settings() {
-  const { theme, appearance } = usePrefs();
+  const { theme, appearance, lang } = usePrefs();
   const { selected, today, enableReminders, showToast } = usePlanner();
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
@@ -50,6 +50,16 @@ export function Settings() {
                 value={appearance}
                 onChange={a => setPrefs({ appearance: a })}
                 render={a => (a === 'system' ? 'Auto' : a[0].toUpperCase() + a.slice(1))}
+              />
+            </PopGroup>
+            <PopGroup legend="Language · भाषा">
+              <Seg
+                id="lang"
+                label="Language"
+                options={['en', 'hi'] as const}
+                value={lang}
+                onChange={l => setPrefs({ lang: l })}
+                render={l => (l === 'en' ? 'English' : 'हिन्दी')}
               />
             </PopGroup>
             <PopGroup legend="Calendar photos">

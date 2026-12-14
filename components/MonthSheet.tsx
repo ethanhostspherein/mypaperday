@@ -13,7 +13,8 @@ import { WeatherSky, useTodaySky } from './WeatherSky';
 import { WeatherIcon } from './DailyBits';
 import { Quote } from 'lucide-react';
 import { useForecast, useHolidays } from '@/lib/daily';
-import { useJournal } from '@/lib/tracking';
+import { Mark, festivalKind } from './Marks';
+import { useCountdowns, useJournal, yearlyOn } from '@/lib/tracking';
 import { wmo } from '@/lib/wmo';
 import { DOW, MONTHS, WEEKDAYS, addDays, dateKey, dowIndex, pad, parseKey } from '@/lib/dates';
 import { paperFallback } from '@/lib/scene';
@@ -357,6 +358,7 @@ function Sheet({ month, role, go, onOpenDay, arrival, shade, lift, turnable, onB
   // December also asks for next year's, so the countdowns can find the next holiday
   const { on: holidaysOn } = useHolidays(month.m === 11 ? [month.y, month.y + 1] : [month.y]);
   const journal = useJournal();
+  const countdowns = useCountdowns();
   const inert = !live;
   const { y, m } = month;
   // how this page arrived is fixed when it mounts (a page lifted off it later doesn't replay it)
@@ -507,8 +509,10 @@ function Sheet({ month, role, go, onOpenDay, arrival, shade, lift, turnable, onB
               const isToday = k === today, isSel = k === selected;
               const wx = weatherOn(k);
               const sky = wx ? wmo(wx.code) : null;
-              const hols = holidaysOn(k);
+              // birthdays and anniversaries sit with the holidays, under the date
+              const hols = [...holidaysOn(k), ...yearlyOn(countdowns, k).map(c => ({ day: k, name: c.title, public: false, bday: true }))];
               const hol = hols[0];
+              const mark = hol && ('bday' in hol ? 'cake' as const : festivalKind(hol.name));
               const line = journal[k];
               // a holiday line takes a chip's room on larger screens
               const cap = hol ? 1 : 2;
@@ -572,8 +576,8 @@ function Sheet({ month, role, go, onOpenDay, arrival, shade, lift, turnable, onB
                     </span>
                   </span>
                   {hol && (
-                    <span aria-hidden="true" className="-mt-1 flex min-w-0 pl-0.5 text-[10.5px] leading-[13px] max-[640px]:hidden" title={hols.map(h => h.name).join(', ')}>
-                      <span className={cx('truncate', hol.public ? 'font-semibold text-acc-strong' : 'text-mute')}>{hol.name}</span>
+                    <span aria-hidden="true" className="-mt-1 flex min-w-0 items-center pl-0.5 text-[10.5px] leading-[13px] max-[640px]:hidden" title={hols.map(h => h.name).join(', ')}>
+                      {mark && <Mark kind={mark} size={13} className="mr-1" />}<span className={cx('truncate', hol.public ? 'font-semibold text-acc-strong' : 'text-mute')}>{hol.name}</span>
                     </span>
                   )}
                   {shown.slice(0, 2).map((n, i) => <Chip key={n.id} n={n} priority={n.id === pr?.id} className={i >= cap ? 'min-[641px]:hidden' : undefined} />)}
