@@ -194,6 +194,8 @@ type Kit = {
   loop: (color: 'white' | 'pink' | 'brown') => AudioBufferSourceNode;
   filter: (type: BiquadFilterType, freq: number, q?: number, gain?: number) => BiquadFilterNode;
   gain: (v: number) => GainNode;
+  /** a source that runs as long as the channel: stopped with it */
+  keep: <T extends AudioScheduledSourceNode>(n: T) => T;
   lfo: (hz: number, depth: number, target: AudioParam, type?: OscillatorType) => void;
   /** run `fn` again after a random wait, until the channel stops */
   every: (min: number, max: number, fn: (t: number) => void) => void;
@@ -225,6 +227,7 @@ function build(id: SoundId): Channel {
       return f;
     },
     gain(v) { const g = c.createGain(); g.gain.value = v; return g; },
+    keep(n) { live.push(n); return n; },
     lfo(hz, depth, target, type = 'sine') {
       const o = c.createOscillator(); o.type = type; o.frequency.value = hz;
       const d = c.createGain(); d.gain.value = depth;
@@ -354,15 +357,58 @@ const RECIPES: Record<SoundId, (k: Kit) => void> = {
     });
   },
   train(k) {
-    k.loop('brown').connect(k.filter('lowpass', 320, 0.6)).connect(k.gain(1.1)).connect(k.out);
-    k.loop('pink').connect(k.filter('bandpass', 1800, 3)).connect(k.gain(0.05)).connect(k.out);
-    // clack-clack ... clack-clack, the wheels over a rail joint
-    const beat = 1.15;
+    // Inside a carriage: a deep body rumble that sways, a faint motor hum, steel-on-steel hiss,
+    // the wheels over each rail joint (da-dum … da-dum, front bogie then back), small rattles, and now and then a far horn.
+    const sway = k.gain(0.9);
+    k.lfo(0.18, 0.18, sway.gain);
+    k.loop('brown').connect(k.filter('lowpass', 180, 0.9)).connect(k.filter('peaking', 70, 1.5, 6)).connect(sway).connect(k.gain(1.25)).connect(k.out);
+    const hum = k.keep(k.c.createOscillator()); hum.type = 'sawtooth'; hum.frequency.value = 48;
+    k.lfo(0.07, 1.5, hum.frequency);
+    hum.connect(k.filter('lowpass', 140, 0.7)).connect(k.gain(0.035)).connect(k.out); hum.start();
+    const hiss = k.gain(0.035);
+    k.lfo(0.11, 0.02, hiss.gain);
+    k.loop('pink').connect(k.filter('bandpass', 3200, 1.4)).connect(hiss).connect(k.out);
+
+    // one wheel over a joint: a heavy thunk with a short metallic ring on top
+    const clack = (t: number, loud: number, pan: number) => {
+      k.burst({ t, color: 'brown', type: 'lowpass', f: 220, q: 1.2, peak: 1.6 * loud, attack: 0.002, decay: 0.12, pan });
+      k.tone({ t, f: 95, to: 55, dur: 0.14, peak: 0.35 * loud, pan });
+      k.burst({ t: t + 0.004, type: 'bandpass', f: rnd(1900, 2600), q: 9, peak: 0.12 * loud, attack: 0.001, decay: 0.05, pan });
+    };
+    let speed = 1;      // eases up and down a little, like a real run
     let next = 0;
-    k.every(0.05, 0.05, t => {
+    k.every(0.04, 0.04, t => {
       if (t < next) return;
-      next = t + beat;
-      for (const d of [0, 0.13, beat / 2, beat / 2 + 0.13]) k.burst({ t: t + d, color: 'brown', type: 'lowpass', f: 260, q: 1, peak: rnd(0.9, 1.4), attack: 0.003, decay: 0.09 });
+      speed = Math.min(1.15, Math.max(0.85, speed + rnd(-0.02, 0.02)));
+      const rail = 1.45 / speed;            // time for one rail length
+      const axle = 0.11 / speed;            // two axles on a bogie
+      const car = 0.62 / speed;             // front bogie to back bogie of the next car
+      const j = () => rnd(-0.006, 0.006);
+      clack(t + j(), rnd(0.85, 1), -0.25);
+      clack(t + axle + j(), rnd(0.75, 0.9), -0.2);
+      clack(t + car + j(), rnd(0.6, 0.75), 0.25);
+      clack(t + car + axle + j(), rnd(0.55, 0.7), 0.3);
+      next = t + rail;
+    });
+    // loose fittings rattling over rough track
+    k.every(2.5, 7, t => {
+      const n = Math.floor(rnd(3, 8));
+      for (let i = 0; i < n; i++) k.burst({ t: t + i * rnd(0.03, 0.07), type: 'bandpass', f: rnd(900, 1800), q: 4, peak: rnd(0.05, 0.12), attack: 0.001, decay: 0.03, pan: rnd(-0.7, 0.7) });
+    });
+    // a distant two-tone horn, every minute or two
+    k.every(60, 140, t => {
+      for (const f of [311, 370]) {
+        const o = k.c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f * rnd(0.995, 1.005);
+        const lp = k.filter('lowpass', 900, 0.8);
+        const e = k.c.createGain();
+        e.gain.setValueAtTime(0.0001, t);
+        e.gain.exponentialRampToValueAtTime(0.03, t + 0.25);
+        e.gain.setValueAtTime(0.03, t + 1.3);
+        e.gain.exponentialRampToValueAtTime(0.0001, t + 2.1);
+        o.connect(lp).connect(e).connect(k.out);
+        o.start(t); o.stop(t + 2.2);
+        o.onended = () => { o.disconnect(); lp.disconnect(); e.disconnect(); };
+      }
     });
   },
   white(k) { k.loop('white').connect(k.filter('lowpass', 9000)).connect(k.gain(0.6)).connect(k.out); },

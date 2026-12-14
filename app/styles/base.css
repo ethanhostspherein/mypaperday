@@ -163,3 +163,34 @@ main:has([data-week]) { max-width: 1680px; }
     repeating-linear-gradient(92deg, #ffffff05 0 2px, transparent 2px 9px, #00000012 9px 10px, transparent 10px 23px),
     linear-gradient(180deg, #1b1612 0%, #2a1e15 55%, #3a2717 100%);
 }
+/* the weekly pill organiser (components/Meds.tsx): a white plastic base with seven wells,
+   each under a translucent coloured flip-up lid with its day letter moulded in */
+.pillbox {
+  display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; padding: 7px 7px 4px;
+  border-radius: 14px; perspective: 600px;
+  background: linear-gradient(180deg, #fbfaf7, #e6e2da);
+  box-shadow: inset 0 1px 0 #fff, inset 0 -2px 3px #0000001a, 0 6px 14px -8px #0006, 0 1px 2px #0002;
+}
+:root[data-scheme='dark'] .pillbox { background: linear-gradient(180deg, #e9e5dc, #cbc5b9); }
+.pillbox-cell { position: relative; display: grid; gap: 3px; padding: 0; border: 0; background: none; cursor: pointer; transform-style: preserve-3d; }
+.pillbox-tray {
+  position: relative; display: block; aspect-ratio: 1 / 1.15; border-radius: 9px; overflow: hidden;
+  background: radial-gradient(ellipse 80% 70% at 50% 35%, #ffffff, #e9e5de 70%, #d6d0c6);
+  box-shadow: inset 0 3px 6px #0000002e, inset 0 -1px 0 #fff;
+}
+.pillbox-pill { position: absolute; width: 18px; height: 18px; filter: drop-shadow(0 1px 1px #0003); }
+.pillbox-lid {
+  position: absolute; inset: 0 0 auto 0; aspect-ratio: 1 / 1.15; border-radius: 9px; display: grid; place-items: center;
+  background:
+    linear-gradient(160deg, #ffffff8c 0 18%, transparent 40%),
+    linear-gradient(180deg, color-mix(in srgb, var(--lid) 70%, transparent), color-mix(in srgb, var(--lid) 88%, #000 6%));
+  box-shadow: inset 0 1px 0 #ffffffb0, inset 0 -2px 3px #0000002a, 0 2px 3px -1px #0005;
+  backdrop-filter: saturate(1.2);
+  backface-visibility: hidden;
+}
+.pillbox-letter { font: 800 15px/1 var(--font-figtree, system-ui); color: color-mix(in srgb, var(--lid) 55%, #000); text-shadow: 0 1px 0 #ffffff80; opacity: .75; }
+.pillbox-label { font-size: 10.5px; font-weight: 600; color: #6a6155; text-align: center; }
+.pillbox-cell.is-today .pillbox-label { color: #1f5a63; font-weight: 800; }
+.pillbox-cell.is-picked .pillbox-tray { outline: 2px solid #1f5a63; outline-offset: 1px; }
+.pillbox-cell:focus-visible { outline: 2px solid #1f5a63; outline-offset: 3px; border-radius: 10px; }
+.pillbox-missed { position: absolute; top: -3px; right: -2px; width: 8px; height: 8px; border-radius: 50%; background: #e0565b; box-shadow: 0 0 0 2px #fbfaf7; }

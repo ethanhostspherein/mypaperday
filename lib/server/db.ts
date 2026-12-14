@@ -31,7 +31,11 @@ interface Store {
   saveSub(user: number, endpoint: string, sub: string): Promise<void>;
   /** only the owner's own subscription; null user = the server dropping one the browser gave up */
   deleteSub(endpoint: string, user: number | null): Promise<void>;
+  getItem(user: number, k: string): Promise<Item | null>;
+  /** replaces the device-made reminders; snoozes (ids starting snz:) are kept */
   setReminders(user: number, list: Reminder[]): Promise<void>;
+  /** one extra reminder, e.g. a snooze from a notification */
+  addReminder(user: number, r: Reminder): Promise<void>;
   /** reminders due between `from` and `to` that haven't gone out, with the user's devices */
   due(from: number, to: number): Promise<{ user: number; r: Reminder; subs: PushSub[] }[]>;
   markSent(user: number, ids: string[]): Promise<void>;
@@ -151,9 +155,16 @@ function mysqlStore(url: string): Store {
       if (user == null) await run('DELETE FROM push_subs WHERE endpoint=?', [endpoint]);
       else await run('DELETE FROM push_subs WHERE endpoint=? AND user_id=?', [endpoint, user]);
     },
+    async getItem(user, k) {
+      const [i] = await rows<Item>('SELECT k, v, t, st FROM items WHERE user_id=? AND k=?', [user, k]);
+      return i ? { ...i, t: Number(i.t), st: Number(i.st) } : null;
+    },
+    async addReminder(user, r) {
+      await run('INSERT INTO reminders (user_id, id, at, text, sent) VALUES (?,?,?,?,0) ON DUPLICATE KEY UPDATE at=VALUES(at), text=VALUES(text), sent=0', [user, r.id, r.at, r.text.slice(0, 200)]);
+    },
     async setReminders(user, list) {
       const sent = new Set((await rows<{ id: string }>('SELECT id FROM reminders WHERE user_id=? AND sent=1', [user])).map(r => r.id));
-      await run('DELETE FROM reminders WHERE user_id=?', [user]);
+      await run("DELETE FROM reminders WHERE user_id=? AND (id NOT LIKE 'snz:%' OR at<?)", [user, Date.now() - 86400_000]);
       for (const r of list) await run('INSERT INTO reminders (user_id, id, at, text, sent) VALUES (?,?,?,?,?)', [user, r.id, r.at, r.text.slice(0, 200), sent.has(r.id) ? 1 : 0]);
     },
     async due(from, to) {
@@ -256,10 +267,17 @@ function fileStore(): Store {
       await save(db);
     },
     async deleteSub(endpoint, user) { const db = await load(); db.subs = db.subs.filter(s => s.endpoint !== endpoint || (user != null && s.user !== user)); await save(db); },
+    async getItem(user, k) { return ((await load()).items[user] ?? []).find(i => i.k === k) ?? null; },
+    async addReminder(user, r) {
+      const db = await load();
+      db.reminders[user] = [...(db.reminders[user] ?? []).filter(x => x.id !== r.id), { ...r, sent: false }];
+      await save(db);
+    },
     async setReminders(user, list) {
       const db = await load();
       const sent = new Set((db.reminders[user] ?? []).filter(r => r.sent).map(r => r.id));
-      db.reminders[user] = list.map(r => ({ ...r, sent: sent.has(r.id) }));
+      const snoozes = (db.reminders[user] ?? []).filter(r => r.id.startsWith('snz:') && r.at > Date.now() - 86400_000);
+      db.reminders[user] = [...list.map(r => ({ ...r, sent: sent.has(r.id) })), ...snoozes];
       await save(db);
     },
     async due(from, to) {

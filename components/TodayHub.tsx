@@ -10,8 +10,8 @@ import { Button, Card, CardHeader, Check, Seg, cx } from './ui';
 import { addDays, dateKey, parseKey } from '@/lib/dates';
 import { ease, t } from '@/lib/motion';
 import {
-  MOODS, addRoutineItem, addSupp, addWater, dayAdvice, removeRoutineItem, removeSupp, setCheckin, setWaterGoal,
-  toggleRoutine, toggleSupp, useCheckins, useRoutines, useSupps, useWater, type Energy, type RoutineKind, type Supplement,
+  MOODS, addRoutineItem, addWater, dayAdvice, removeRoutineItem, setCheckin, setWaterGoal,
+  toggleRoutine, useCheckins, useRoutines, useWater, type Energy, type RoutineKind,
 } from '@/lib/wellbeing';
 
 const WaterGlass3D = dynamic(() => import('./WaterGlass3D'), { ssr: false, loading: () => <div className="size-full" /> });
@@ -211,48 +211,3 @@ export function WaterCard({ day }: { day: string }) {
   );
 }
 
-/* ---------- supplements and medicines ---------- */
-
-const WHEN: Supplement['when'][] = ['morning', 'noon', 'night'];
-const WHEN_LABEL = { morning: 'Morning', noon: 'Noon', night: 'Night' } as const;
-
-export function SupplementsCard({ day }: { day: string }) {
-  const s = useSupps();
-  const [name, setName] = useState('');
-  const [when, setWhen] = useState<Supplement['when']>('morning');
-  const taken = s.taken[day] ?? [];
-  return (
-    <Card aria-labelledby="supp-title">
-      <CardHeader title="Vitamins & medicines" id="supp-title" meta={s.list.length ? `${taken.filter(id => s.list.some(x => x.id === id)).length}/${s.list.length}` : undefined} />
-      {s.list.length ? (
-        <ul className="m-0 grid list-none p-0">
-          {WHEN.flatMap(w => s.list.filter(x => x.when === w)).map(x => {
-            const on = taken.includes(x.id);
-            return (
-              <li key={x.id} className="group flex min-h-11 items-center gap-3 border-b border-line/70 last:border-b-0">
-                <Check done={on} onToggle={() => toggleSupp(day, x.id)} label={`${on ? 'Undo' : 'Taken'}: ${x.name}`} />
-                <span className={cx('min-w-0 flex-1 truncate text-[14px]', on && 'text-mute line-through')}>{x.name}</span>
-                <span className="text-[12px] text-mute">{WHEN_LABEL[x.when]}</span>
-                <button type="button" aria-label={`Remove ${x.name}`} onClick={() => removeSupp(x.id)}
-                  className="grid size-8 place-items-center rounded-full text-mute opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 hover:bg-soft [@media(hover:none)]:opacity-60">
-                  <X size={14} />
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      ) : (
-        <p className="m-0 mb-1 text-[13px] text-mute">Add what you take each day and tick it off. It stays on this device.</p>
-      )}
-      <form className="mt-2 flex flex-wrap gap-2" onSubmit={e => { e.preventDefault(); addSupp(name, when); setName(''); }}>
-        <input value={name} onChange={e => setName(e.target.value)} placeholder="Vitamin D, iron…" aria-label="Vitamin or medicine name"
-          className="min-h-10 min-w-[140px] flex-1 rounded-full border border-line bg-soft px-4 text-[14px] placeholder:text-mute focus:border-acc focus:bg-panel focus:outline-0" />
-        <select value={when} onChange={e => setWhen(e.target.value as Supplement['when'])} aria-label="When"
-          className="min-h-10 rounded-full border border-line bg-panel px-3 text-[13px]">
-          {WHEN.map(w => <option key={w} value={w}>{WHEN_LABEL[w]}</option>)}
-        </select>
-        <Button variant="ghost" type="submit" disabled={!name.trim()}>Add</Button>
-      </form>
-    </Card>
-  );
-}

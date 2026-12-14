@@ -8,6 +8,7 @@ import { NoteDialog } from '@/components/NoteDialog';
 import { MotionRoot } from '@/components/MotionRoot';
 import { AccountBoot } from '@/components/AccountBoot';
 import { AmbientHost } from '@/components/AmbientHost';
+import { MedsHost } from '@/components/MedsHost';
 
 const figtree = Figtree({ subsets: ['latin'], variable: '--font-figtree' });
 const fraunces = Fraunces({ subsets: ['latin'], weight: ['500', '700'], variable: '--font-fraunces' });
@@ -44,6 +45,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <NoteDialog />
             <AccountBoot />
             <AmbientHost />
+            <MedsHost />
           </PlannerProvider>
         </MotionRoot>
       </body>

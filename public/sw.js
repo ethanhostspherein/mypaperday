@@ -1,5 +1,5 @@
 // MyPaperDay offline support: pages network-first with a cached fallback, build assets cache-first.
-const CACHE = 'tackday-v6';
+const CACHE = 'tackday-v7';
 const PHOTOS = 'tackday-photos-v1';
 const SHELL = ['/today', '/month', '/diary', '/desk', '/journal', '/focus', '/manifest.webmanifest', '/icons/192', '/icons/512'];
 
@@ -59,14 +59,30 @@ self.addEventListener('fetch', e => {
 self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch {}
+  const med = d.kind === 'med';
   e.waitUntil(self.registration.showNotification(d.title || 'MyPaperDay', {
-    body: d.body || '', tag: d.tag, icon: '/icons/192', badge: '/icons/192', data: { url: d.url || '/today' },
+    body: d.body || '', tag: d.tag, icon: '/icons/192', badge: '/icons/192',
+    data: { url: d.url || '/today', id: d.id, text: d.text, kind: d.kind },
+    // a medicine stays on screen until answered, with its two buttons
+    requireInteraction: med, renotify: med,
+    actions: med ? [{ action: 'taken', title: 'Taken' }, { action: 'snooze', title: 'Snooze 10 min' }] : [],
   }));
 });
 
 self.addEventListener('notificationclick', e => {
   e.notification.close();
-  const url = (e.notification.data && e.notification.data.url) || '/today';
+  const data = e.notification.data || {};
+  const url = data.url || '/today';
+  // Taken / Snooze on a medicine reminder: answered without opening the app
+  if (data.kind === 'med' && (e.action === 'taken' || e.action === 'snooze')) {
+    e.waitUntil(
+      fetch('/api/meds/dose', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: data.id, action: e.action, text: data.text }) })
+        .catch(() => {})
+        .then(() => self.clients.matchAll({ type: 'window', includeUncontrolled: true }))
+        .then(list => list.forEach(c => c.postMessage({ type: 'med-dose', id: data.id, action: e.action }))),
+    );
+    return;
+  }
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
     const open = list.find(c => new URL(c.url).origin === location.origin);
     if (open) { open.focus(); return open.navigate(url); }

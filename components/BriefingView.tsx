@@ -15,7 +15,8 @@ import { Countdowns } from './Countdowns';
 import { CoachCard } from './CoachCard';
 import { FocusMini } from './FocusMini';
 import { PaperClip } from './PaperClip';
-import { CarryOver, CheckInCard, DayProgress, RoutinesCard, SupplementsCard, WaterCard } from './TodayHub';
+import { CarryOver, CheckInCard, DayProgress, RoutinesCard, WaterCard } from './TodayHub';
+import { MedsCard } from './Meds';
 import { useForecast, useHolidays } from '@/lib/daily';
 import { useMonthPhotos } from '@/lib/monthPhoto';
 import { DOW, MONTHS, WEEKDAYS, dowIndex, parseKey, startOfWeek, dateKey, addDays } from '@/lib/dates';
@@ -43,7 +44,7 @@ export function BriefingView() {
         <motion.div variants={rise} className="grid gap-5"><TodayPlan day={today} /><CheckInCard day={today} /></motion.div>
         <motion.div variants={rise} className="grid gap-5"><RoutinesCard day={today} /><WaterCard day={today} /><CoachCard day={today} /></motion.div>
         <motion.aside variants={rise} aria-label="More for today" className="grid gap-5 max-[1180px]:col-span-full max-[1180px]:grid-cols-2 max-[760px]:grid-cols-1">
-          <SupplementsCard day={today} />
+          <MedsCard day={today} />
           <Countdowns />
           <FocusMini />
         </motion.aside>

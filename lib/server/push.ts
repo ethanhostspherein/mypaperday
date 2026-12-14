@@ -23,7 +23,11 @@ export async function sendDue(now = Date.now()) {
     const due = await db().due(from, now);
     const sent = new Map<number, string[]>();
     for (const { user, r, subs } of due) {
-      const payload = JSON.stringify({ title: r.text, body: 'Reminder from MyPaperDay', tag: r.id, url: '/today' });
+      const med = /^(snz:)?med:/.test(r.id);
+      const [name, ...rest] = r.text.split(' · ');
+      const payload = JSON.stringify(med
+        ? { title: `Time to take ${name}`, body: rest.join(' · ') || 'Medicine reminder', tag: r.id.replace(/^snz:/, ''), url: '/today', id: r.id, kind: 'med', text: r.text }
+        : { title: r.text, body: 'Reminder from MyPaperDay', tag: r.id, url: '/today' });
       // checked again here, in case a row got in some other way
       await Promise.all(subs.filter(s => isPushEndpoint(s.endpoint)).map(s =>
         webpush.sendNotification(JSON.parse(s.sub), payload, { TTL: 3600, urgency: 'high' }).catch(e => {

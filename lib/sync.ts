@@ -2,6 +2,7 @@
 import { createStore } from './store';
 import { occursOn, type Repeat } from './repeat';
 import { addDays, dateKey } from './dates';
+import { MEDS, upcomingMedReminders } from './meds';
 
 /*
  * Accounts and sync, on the device side.
@@ -59,7 +60,7 @@ function watchWrites() {
 function changed(k: string) {
   meta.t[k] = Date.now();
   saveMeta();
-  if (k === 'tackday.notes.v1') scheduleReminders();
+  if (k === 'tackday.notes.v1' || k === 'mypaperday.meds.v1') scheduleReminders();
   if (!ACCOUNT.get().user) return;
   dirty.add(k);
   clearTimeout(pushTimer);
@@ -218,7 +219,8 @@ export async function syncReminders() {
   if (!a.user || !a.push) return;
   let notes: NoteLite[] = [];
   try { notes = JSON.parse(localStorage.getItem('tackday.notes.v1') || '[]'); } catch {}
-  await api('/api/push/reminders', { method: 'POST', body: JSON.stringify({ list: upcomingReminders(notes) }) }).catch(() => {});
+  const list = [...upcomingReminders(notes), ...upcomingMedReminders(MEDS.get())].sort((a, b) => a.at - b.at).slice(0, 500);
+  await api('/api/push/reminders', { method: 'POST', body: JSON.stringify({ list }) }).catch(() => {});
 }
 
 /** Subscribe this browser to push, so reminders arrive with the app closed. */
