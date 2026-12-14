@@ -11,6 +11,7 @@ import { WeatherSky, useTodaySky } from './WeatherSky';
 import { MorningPaper } from './MorningPaper';
 import { Countdowns } from './Countdowns';
 import { FocusMini } from './FocusMini';
+import { PaperClip } from './PaperClip';
 import { CarryOver, CheckInCard, DayProgress, RoutinesCard, SupplementsCard, WaterCard } from './TodayHub';
 import { useForecast, useHolidays } from '@/lib/daily';
 import { useMonthPhotos } from '@/lib/monthPhoto';
@@ -136,7 +137,7 @@ function TodayPlan({ day }: { day: string }) {
 
   return (
     <Card aria-labelledby="plan-title" className="relative -rotate-[.4deg] bg-[repeating-linear-gradient(var(--panel)_0_43px,color-mix(in_srgb,var(--acc)_14%,transparent)_43px_44px)] pl-11! before:absolute before:inset-y-0 before:left-8 before:w-[1.5px] before:bg-[#e7a7a0] before:content-['']">
-      <svg aria-hidden="true" width="22" height="54" viewBox="0 0 22 54" className="absolute -top-4 right-8"><path d="M7 50V12a4 4 0 0 1 8 0v34a7 7 0 0 1-14 0V8a10 10 0 0 1 20 0v30" fill="none" stroke="#e9a23b" strokeWidth="2.5" strokeLinecap="round" /></svg>
+      <PaperClip className="absolute -top-5 right-8" />
       <CardHeader title="Today’s plan" id="plan-title">
         <span className="text-[12px] text-mute tabular-nums">{list.length ? (open ? `${open} open` : 'all done') : ''}</span>
       </CardHeader>

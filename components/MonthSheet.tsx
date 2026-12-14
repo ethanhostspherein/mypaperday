@@ -8,7 +8,7 @@ import {
 import { usePlanner } from './PlannerProvider';
 import { Chip } from './CalendarChip';
 import { CameraIcon, ChevronLeft, ChevronRight } from './Icons';
-import { cx } from './ui';
+import { Pin, cx } from './ui';
 import { WeatherSky, useTodaySky } from './WeatherSky';
 import { WeatherIcon } from './DailyBits';
 import { Quote } from 'lucide-react';
@@ -221,9 +221,7 @@ export function MonthSheet({ month, setMonth, onOpenDay }: { month: Month; setMo
     <div className="relative pt-4 pb-3.5">
       {/* the spiral: open wire loops through the top of every page */}
       <div className="pointer-events-none absolute top-0 right-[7%] left-[7%] z-[10] flex justify-between" aria-hidden="true">
-        {Array.from({ length: 14 }, (_, i) => (
-          <i key={i} className="h-[28px] w-[10px] rounded-[6px] border-[2.5px] border-[#4f473c] bg-transparent shadow-[0_2px_2px_#0003] dark:border-[#b8ad9c]" />
-        ))}
+        {Array.from({ length: 14 }, (_, i) => <Coil key={i} />)}
       </div>
       {/* One keyed list, so when a lifted page goes, the page laid out under it simply becomes
           the current one (same element: its photo doesn't fade in a second time). */}
@@ -263,7 +261,11 @@ export function MonthSheet({ month, setMonth, onOpenDay }: { month: Month; setMo
         />
       ))}
       {/* the stand the calendar sits on */}
-      <div aria-hidden="true" className="absolute bottom-0 left-1/2 h-3.5 w-[72%] -translate-x-1/2 rounded-b-[10px] bg-[#5b5348] shadow-[0_8px_16px_-8px_#0007] dark:bg-[#4a4238]" />
+      <div aria-hidden="true" className="absolute bottom-0 left-1/2 w-[76%] -translate-x-1/2">
+        {/* a walnut base: its top face in perspective, then the front edge, then its shadow on the desk */}
+        <div className="wood h-2 [clip-path:polygon(2.5%_0,97.5%_0,100%_100%,0_100%)] brightness-125" />
+        <div className="wood h-3.5 rounded-b-[6px] shadow-[0_10px_14px_-6px_#2a1a0a99,0_2px_3px_#0004]" />
+      </div>
     </div>
   );
 }
@@ -412,9 +414,9 @@ function Sheet({ month, role, go, onOpenDay, arrival, shade, lift, turnable, onB
   return (
     <motion.section
       className={cx(
-        'relative origin-[50%_0] overflow-hidden rounded-[8px_8px_14px_14px] bg-paper shadow-[0_1px_0_var(--line),0_16px_32px_-14px_#3c2d1966]',
+        'paper-grain relative origin-[50%_0] overflow-hidden rounded-[8px_8px_14px_14px] bg-paper shadow-[0_1px_0_var(--line),0_1px_0_1px_#0000000a,0_16px_32px_-14px_#3c2d1966]',
         // the punched holes the spiral runs through
-        "before:pointer-events-none before:absolute before:top-[8px] before:right-[7%] before:left-[7%] before:z-[5] before:h-2 before:content-[''] before:[background:radial-gradient(circle_at_5px_4px,#00000050_3px,transparent_3.6px)_0_0/calc(100%/13.6)_8px_repeat-x]",
+        "before:pointer-events-none before:absolute before:top-[8px] before:right-[7%] before:left-[7%] before:z-[5] before:h-2 before:content-[''] before:[background:radial-gradient(circle_at_5px_4px,#3b2f22_0_2.6px,#00000030_3px,transparent_3.7px)_0_0/calc(100%/13.6)_8px_repeat-x]",
       )}
       // going back: the previous page flips down over the spiral onto the stand
       initial={rehang ? { rotateX: -100, opacity: 0 } : arrived && reduce ? { opacity: 0 } : false}
@@ -439,7 +441,8 @@ function Sheet({ month, role, go, onOpenDay, arrival, shade, lift, turnable, onB
         {/* keyed: a new photo fades in rather than swapping under the old one */}
         <MonthPhotoImg key={photo.key} photo={photo} />
         {live && todaySky && (todaySky.label?.startsWith('Preview') || today.startsWith(`${y}-${pad(m + 1)}`)) && <WeatherSky kind={todaySky.kind} wind={todaySky.wind} />}
-        <div className="absolute bottom-4 left-[22px] z-[2] max-w-[calc(100%-44px)] rounded-[6px] bg-[#fffdf8ec] px-4 pt-2 pb-2.5 text-[#2a2620] shadow-[0_6px_18px_-8px_#0006] max-[640px]:bottom-3 max-[640px]:left-3.5 max-[640px]:px-3">
+        <div className="paper-grain absolute bottom-4 left-[22px] z-[2] max-w-[calc(100%-44px)] -rotate-[1deg] rounded-[2px] bg-[#fffdf8] px-4 pt-2.5 pb-2.5 text-[#2a2620] shadow-[0_1px_1px_#0003,0_10px_18px_-8px_#0008] max-[640px]:bottom-3 max-[640px]:left-3.5 max-[640px]:px-3">
+          <Pin color="#e9a23b" className="-top-[11px]! left-[18%]! rotate-[3deg]!" />
           <h2 className="m-0 font-serif text-[clamp(30px,4.2vw,44px)] leading-none font-bold">{MONTHS[m]}</h2>
           <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] font-medium text-[#6a6155]">
             <span>{y} · {monthCount} {monthCount === 1 ? 'note' : 'notes'} this month</span>
@@ -456,7 +459,7 @@ function Sheet({ month, role, go, onOpenDay, arrival, shade, lift, turnable, onB
             </div>
           )}
         </div>
-        <div className="absolute right-2.5 bottom-[7px] z-[2] flex items-center gap-1.5 max-[640px]:top-[76px] max-[640px]:bottom-auto">
+        <div className="absolute right-2.5 bottom-[7px] z-[2] flex items-center gap-1.5 max-[640px]:top-3 max-[640px]:right-auto max-[640px]:left-3 max-[640px]:bottom-auto">
           {photo.by && (
             <a className={CREDIT} href="https://unsplash.com/?utm_source=mypaperday&utm_medium=referral" target="_blank" rel="noopener noreferrer" tabIndex={inert ? -1 : undefined}>
               Photo: {photo.by} · Unsplash
@@ -609,6 +612,23 @@ function Sheet({ month, role, go, onOpenDay, arrival, shade, lift, turnable, onB
       {shade && <motion.div aria-hidden="true" style={{ opacity: shade }} className="pointer-events-none absolute inset-0 z-[6] bg-[linear-gradient(#00000030,#0000_60%)]" />}
       {rehang && <motion.div aria-hidden="true" initial={{ opacity: 1 }} animate={{ opacity: 0 }} transition={{ duration: 0.44, ease: ease.out }} className="pointer-events-none absolute inset-0 z-[6] bg-[#00000026]" />}
     </motion.section>
+  );
+}
+
+/** One loop of the spiral binding: steel wire, lit from the top-left, with its shadow on the paper. */
+function Coil() {
+  return (
+    <svg width="14" height="32" viewBox="0 0 14 32" className="overflow-visible drop-shadow-[1px_2px_1.5px_#0005]">
+      <defs>
+        <linearGradient id="coil-steel" x1="0" x2="1">
+          <stop offset="0" stopColor="#5d5850" /><stop offset=".35" stopColor="#f4f2ec" /><stop offset=".55" stopColor="#9d978d" /><stop offset=".75" stopColor="#ecebe6" /><stop offset="1" stopColor="#56514a" />
+        </linearGradient>
+      </defs>
+      {/* the half behind the page is darker */}
+      <path d="M4 29C1 22 1 8 5 3" fill="none" stroke="#3b362f" strokeWidth="2.6" strokeLinecap="round" />
+      <path d="M5 3C9 -1 13 6 12 16S8 31 4 29" fill="none" stroke="url(#coil-steel)" strokeWidth="2.8" strokeLinecap="round" />
+      <path d="M6.4 2.6C9 1.5 11.2 5 11 11" fill="none" stroke="#fff" strokeOpacity=".7" strokeWidth=".9" strokeLinecap="round" />
+    </svg>
   );
 }
 

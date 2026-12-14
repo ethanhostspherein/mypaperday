@@ -231,7 +231,9 @@ export function PinNote({
         'group absolute flex w-(--nw) min-h-(--nw) select-none flex-col justify-between gap-2 px-3.5 pb-2.5 pt-[30px] text-note-ink',
         'font-hand text-[clamp(20px,1.8vw,25px)] font-bold leading-[1.05] [overflow-wrap:anywhere]',
         'transition-shadow duration-[180ms] ease-out',
-        'after:absolute after:bottom-0 after:right-0 after:size-[26px] after:content-[""] after:[background:linear-gradient(135deg,transparent_50%,#0000001a_50%)]',
+        'paper-grain',
+        // the bottom corner lifts off the desk a little: a sheen where the paper curls
+        'after:absolute after:bottom-0 after:right-0 after:size-[34px] after:content-[""] after:[background:linear-gradient(135deg,transparent_45%,#ffffff00_46%,#ffffff55_62%,#00000014_100%)]',
         'focus-visible:rounded-none focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-acc',
         'left-[calc(16px_+_var(--x)_*_(100%_-_32px_-_var(--nw)))]',
         grouped ? 'top-[calc(40px_+_var(--y)_*_(100%_-_56px_-_var(--nw)))] cursor-pointer' : 'top-[calc(16px_+_var(--y)_*_(100%_-_32px_-_var(--nw)))]',
@@ -239,7 +241,7 @@ export function PinNote({
         flow && 'cursor-pointer',
         // small screens: a tile in the wrapping grid
         'max-[700px]:relative max-[700px]:left-auto max-[700px]:top-auto max-[700px]:w-auto max-[700px]:min-h-[140px]',
-        dragging ? 'shadow-note-lift' : 'shadow-note hover:shadow-[0_1px_1px_#0002,4px_18px_22px_-8px_#0008]',
+        dragging ? 'shadow-[0_2px_3px_#0002,8px_30px_32px_-12px_#000a]' : 'shadow-[0_1px_1px_#00000026,0_2px_3px_-1px_#0000001f,2px_14px_14px_-10px_#00000080,14px_10px_14px_-12px_#0006] hover:shadow-[0_1px_1px_#0002,4px_20px_22px_-10px_#0008,16px_14px_16px_-12px_#0006]',
         NOTE_BG[n.color],
       )}
     >

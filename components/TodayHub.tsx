@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Minus, Plus, X } from 'lucide-react';
 import { usePlanner } from './PlannerProvider';
@@ -11,6 +12,8 @@ import {
   MOODS, addRoutineItem, addSupp, addWater, dayAdvice, removeRoutineItem, removeSupp, setCheckin, setWaterGoal,
   toggleRoutine, toggleSupp, useCheckins, useRoutines, useSupps, useWater, type Energy, type RoutineKind, type Supplement,
 } from '@/lib/wellbeing';
+
+const WaterGlass3D = dynamic(() => import('./WaterGlass3D'), { ssr: false, loading: () => <div className="size-full" /> });
 
 const yesterday = (day: string) => dateKey(addDays(parseKey(day), -1));
 const tomorrow = (day: string) => dateKey(addDays(parseKey(day), 1));
@@ -174,11 +177,8 @@ export function RoutinesCard({ day }: { day: string }) {
 
 export function WaterCard({ day }: { day: string }) {
   const w = useWater();
-  const reduce = useReducedMotion();
   const n = w.glasses[day] ?? 0;
   const f = Math.min(1, n / w.goal);
-  const top = 54 - 48 * f; // the water line inside the 6–54 glass
-  const inset = 2 + (5 * (54 - top)) / 48;
   return (
     <Card aria-labelledby="water-title">
       <CardHeader title="Water" id="water-title" meta={`${n} of ${w.goal} glasses`}>
@@ -191,10 +191,7 @@ export function WaterCard({ day }: { day: string }) {
         </label>
       </CardHeader>
       <div className="flex items-center gap-5">
-        <svg width="64" height="80" viewBox="0 0 44 60" aria-hidden="true" className="flex-none">
-          <motion.path initial={false} animate={{ d: `M${4 + inset} ${top}H${40 - inset}L35 56H9Z` }} transition={reduce ? { duration: 0 } : { duration: 0.5, ease: ease.out }} fill="#7cb9c4" />
-          <path d="M3 4h38l-5 52H8z" fill="none" stroke="var(--ink)" strokeOpacity=".5" strokeWidth="2.2" strokeLinejoin="round" />
-        </svg>
+        <div className="h-[120px] w-[96px] flex-none" aria-hidden="true"><WaterGlass3D level={f} /></div>
         <div className="grid flex-1 gap-3">
           <div className="flex flex-wrap gap-1.5" aria-hidden="true">
             {Array.from({ length: w.goal }, (_, i) => (

@@ -27,6 +27,12 @@
   --green: #cfe8d9;
   --orange: #f7d2b0;
   --hand: var(--font-kalam), 'Segoe Print', cursive;
+  /* real-material textures (generated noise, no image files): paper grain, kraft fibres and specks, wood grain, tape fibres */
+  --grain: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27240%27%20height%3D%27240%27%3E%3Cfilter%20id%3D%27n%27%3E%3CfeTurbulence%20type%3D%27fractalNoise%27%20baseFrequency%3D%27.85%27%20numOctaves%3D%273%27%20stitchTiles%3D%27stitch%27%2F%3E%3CfeColorMatrix%20values%3D%270%200%200%200%20.35%200%200%200%200%20.28%200%200%200%200%20.2%200%200%200%20.09%200%27%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D%27100%25%27%20height%3D%27100%25%27%20filter%3D%27url(%23n)%27%2F%3E%3C%2Fsvg%3E");
+  --fibres: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27240%27%20height%3D%27240%27%3E%3Cfilter%20id%3D%27f%27%3E%3CfeTurbulence%20type%3D%27fractalNoise%27%20baseFrequency%3D%27.012%20.32%27%20numOctaves%3D%273%27%20seed%3D%274%27%20stitchTiles%3D%27stitch%27%2F%3E%3CfeColorMatrix%20values%3D%270%200%200%200%20.3%200%200%200%200%20.2%200%200%200%200%20.1%200%200%200%20.22%200%27%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D%27100%25%27%20height%3D%27100%25%27%20filter%3D%27url(%23f)%27%2F%3E%3C%2Fsvg%3E");
+  --specks: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27240%27%20height%3D%27240%27%3E%3Cfilter%20id%3D%27k%27%3E%3CfeTurbulence%20type%3D%27turbulence%27%20baseFrequency%3D%27.55%27%20numOctaves%3D%272%27%20seed%3D%279%27%20stitchTiles%3D%27stitch%27%2F%3E%3CfeColorMatrix%20values%3D%270%200%200%200%20.25%200%200%200%200%20.16%200%200%200%200%20.07%200%200%200%201.4%20-.95%27%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D%27100%25%27%20height%3D%27100%25%27%20filter%3D%27url(%23k)%27%2F%3E%3C%2Fsvg%3E");
+  --wood-grain: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27240%27%20height%3D%27240%27%3E%3Cfilter%20id%3D%27w%27%3E%3CfeTurbulence%20type%3D%27fractalNoise%27%20baseFrequency%3D%27.006%20.18%27%20numOctaves%3D%274%27%20seed%3D%272%27%20stitchTiles%3D%27stitch%27%2F%3E%3CfeColorMatrix%20values%3D%270%200%200%200%20.2%200%200%200%200%20.11%200%200%200%200%20.04%200%200%200%20.55%200%27%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D%27100%25%27%20height%3D%27100%25%27%20filter%3D%27url(%23w)%27%2F%3E%3C%2Fsvg%3E");
+  --washi: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27240%27%20height%3D%27240%27%3E%3Cfilter%20id%3D%27t%27%3E%3CfeTurbulence%20type%3D%27fractalNoise%27%20baseFrequency%3D%27.02%20.9%27%20numOctaves%3D%272%27%20seed%3D%277%27%20stitchTiles%3D%27stitch%27%2F%3E%3CfeColorMatrix%20values%3D%270%200%200%200%201%200%200%200%200%201%200%200%200%200%201%200%200%200%20.35%200%27%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D%27100%25%27%20height%3D%27100%25%27%20filter%3D%27url(%23t)%27%2F%3E%3C%2Fsvg%3E");
 }
 
 /* a saved Light / Dark beats the system setting: the CSS build turns light-dark() into these switches */
@@ -35,7 +41,7 @@
 
 * { min-width: 0; }
 html { -webkit-text-size-adjust: 100%; scrollbar-color: color-mix(in srgb, var(--mute) 50%, transparent) transparent; }
-body { background: var(--bg); color: var(--ink); font: 15px/1.5 var(--font-figtree), system-ui, sans-serif; overflow-x: clip; min-height: 100dvh; }
+body { background-color: var(--bg); background-image: var(--grain); background-size: 240px 240px; color: var(--ink); font: 15px/1.5 var(--font-figtree), system-ui, sans-serif; overflow-x: clip; min-height: 100dvh; }
 ::selection { background: color-mix(in srgb, var(--acc) 28%, transparent); color: inherit; }
 input, textarea { caret-color: var(--acc-strong); }
 button:not(:disabled), [role='button'] { cursor: pointer; }
@@ -49,12 +55,22 @@ main:has([data-week]) { max-width: 1680px; }
 }
 
 @layer components {
-/* kraft desk: woven paper under the taped notes */
+/* kraft desk: a sheet of brown kraft paper, with long fibres, dark specks, grain and a soft vignette */
 .kraft {
-  background-color: #cdb894;
-  background-image: repeating-linear-gradient(45deg, #ffffff12 0 2px, transparent 2px 7px), repeating-linear-gradient(-45deg, #0000000a 0 2px, transparent 2px 9px), radial-gradient(#6b4a2018 1px, transparent 1.6px);
-  background-size: auto, auto, 13px 13px;
+  background-color: #c4a173;
+  background-image: radial-gradient(130% 120% at 50% 40%, #0000 55%, #4a2f1233), var(--specks), var(--fibres), var(--grain), linear-gradient(170deg, #cfae80, #bb9665);
+  background-size: auto, 260px 260px, 520px 300px, 240px 240px, auto;
 }
+/* paper: any surface that should feel like a sheet, not a screen */
+.paper-grain { background-image: var(--grain); background-size: 240px 240px; }
+/* polished wood: the calendar stand */
+.wood {
+  background-color: #6b4526;
+  background-image: linear-gradient(#ffffff2e, #fff0 35%, #0000 70%, #00000040), var(--wood-grain), linear-gradient(90deg, #7a5230, #5c3a1f 40%, #74492a 70%, #5a381d);
+  background-size: auto, 480px 120px, auto;
+}
+/* brushed steel: spiral wire, paper clips */
+.steel { background: linear-gradient(90deg, #6f6a62, #e9e6df 38%, #a29d94 55%, #f6f4ef 70%, #5f5a52); }
 }
 
 /* print the month: the paper size, a white page whatever the appearance, colours kept on paper */

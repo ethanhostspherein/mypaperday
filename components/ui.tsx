@@ -94,7 +94,7 @@ export function Card({ className, interactive, ...p }: React.HTMLAttributes<HTML
     <section
       {...p}
       className={cx(
-        'rounded-2xl bg-panel p-5 max-[640px]:p-4 shadow-card ring-1 ring-line/70',
+        'paper-grain rounded-2xl bg-panel p-5 max-[640px]:p-4 shadow-card ring-1 ring-line/70',
         interactive && 'transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-card-hover',
         className,
       )}
@@ -150,8 +150,9 @@ export function Pin({ className, color }: { className?: string; color?: string }
       aria-hidden="true"
       style={color ? ({ '--pin': color } as React.CSSProperties) : undefined}
       className={cx(
-        'pin absolute left-1/2 -top-[9px] -ml-[38px] block h-[22px] w-[76px] -rotate-[4deg] shadow-[0_1px_2px_#0000001f]',
-        '[background:linear-gradient(90deg,#ffffff1f,#ffffff00_30%,#ffffff26_70%,#ffffff00),color-mix(in_srgb,var(--pin,var(--acc))_62%,transparent)]',
+        'pin absolute left-1/2 -top-[10px] -ml-[40px] block h-[24px] w-[80px] -rotate-[4deg] mix-blend-multiply shadow-[0_1px_1.5px_#0000002e] dark:mix-blend-normal',
+        // see-through paper tape: fibres, a sheen across it, and the colour of the roll
+        '[background:linear-gradient(180deg,#ffffff40,#fff0_45%,#0000000d),var(--washi),color-mix(in_srgb,var(--pin,var(--acc))_55%,#ffffff40)] [background-size:auto,120px_60px,auto]',
         '[clip-path:polygon(0_0,4%_12%,0_25%,4%_38%,0_50%,4%_62%,0_75%,4%_88%,0_100%,100%_100%,96%_88%,100%_75%,96%_62%,100%_50%,96%_38%,100%_25%,96%_12%,100%_0)]',
         className,
       )}
