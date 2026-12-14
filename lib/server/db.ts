@@ -38,7 +38,7 @@ interface Store {
   deleteUser(user: number): Promise<void>;
   /** uses one of the day's coach questions: how many are left after it, or null when none were left */
   takeCoach(user: number, day: string, limit: number): Promise<number | null>;
-  /** hands one back, when the question couldn't be answered */
+  /** hands one back when the coach service failed; at most a few a day, so failures can't become free questions */
   giveBackCoach(user: number, day: string): Promise<void>;
   coachUsed(user: number, day: string): Promise<number>;
 }
@@ -59,7 +59,7 @@ const SCHEMA = [
     endpoint VARCHAR(512) NOT NULL PRIMARY KEY, user_id INT NOT NULL, sub TEXT NOT NULL, INDEX (user_id)
   ) CHARACTER SET utf8mb4`,
   `CREATE TABLE IF NOT EXISTS coach_usage (
-    user_id INT NOT NULL, day CHAR(10) NOT NULL, n INT NOT NULL DEFAULT 0, PRIMARY KEY (user_id, day)
+    user_id INT NOT NULL, day CHAR(10) NOT NULL, n INT NOT NULL DEFAULT 0, back INT NOT NULL DEFAULT 0, PRIMARY KEY (user_id, day)
   )`,
   `CREATE TABLE IF NOT EXISTS reminders (
     user_id INT NOT NULL, id VARCHAR(64) NOT NULL, at BIGINT NOT NULL, text VARCHAR(200) NOT NULL, sent TINYINT NOT NULL DEFAULT 0,
@@ -178,7 +178,7 @@ function mysqlStore(url: string): Store {
       const n = Number((await rows<{ n: number }>('SELECT n FROM coach_usage WHERE user_id=? AND day=?', [user, day]))[0]?.n ?? limit);
       return Math.max(0, limit - n);
     },
-    async giveBackCoach(user, day) { await run('UPDATE coach_usage SET n=GREATEST(n-1,0) WHERE user_id=? AND day=?', [user, day]); },
+    async giveBackCoach(user, day) { await run('UPDATE coach_usage SET n=GREATEST(n-1,0), back=back+1 WHERE user_id=? AND day=? AND back<5', [user, day]); },
     async coachUsed(user, day) { return Number((await rows<{ n: number }>('SELECT n FROM coach_usage WHERE user_id=? AND day=?', [user, day]))[0]?.n ?? 0); },
   };
 }
@@ -289,7 +289,11 @@ function fileStore(): Store {
       await save(db);
       return limit - c[k];
     },
-    async giveBackCoach(user, day) { const db = await load(); const k = `${user}:${day}`; if (db.coach?.[k]) db.coach[k]--; await save(db); },
+    async giveBackCoach(user, day) {
+      const db = await load(); const k = `${user}:${day}`, b = `${k}:back`, c = (db.coach ??= {});
+      if (c[k] && (c[b] ?? 0) < 5) { c[k]--; c[b] = (c[b] ?? 0) + 1; }
+      await save(db);
+    },
     async coachUsed(user, day) { return (await load()).coach?.[`${user}:${day}`] ?? 0; },
   };
 }

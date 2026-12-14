@@ -33,7 +33,8 @@ export async function POST(req: Request) {
   const r = await askCoach(ask, text, context, b.lang === 'hi' ? 'hi' : 'en');
   if (!r.ok) {
     if (r.refund) await db().giveBackCoach(user, day);
-    return Response.json({ error: r.error, left: r.refund ? left + 1 : left }, { status: 502 });
+    const now = DAILY_LIMIT - (await db().coachUsed(user, day));
+    return Response.json({ error: r.error, left: Math.max(0, now) }, { status: 502 });
   }
   return Response.json({ ...r.answer, left });
 }

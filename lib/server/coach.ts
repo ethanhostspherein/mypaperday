@@ -56,7 +56,8 @@ export async function askCoach(ask: Ask, text: string, context: string, lang: 'e
     });
     if (res.stop_reason === 'refusal') return { ok: false, error: 'The coach can’t help with that one. Try asking about your plans.', refund: false };
     const a = res.parsed_output;
-    if (!a) return { ok: false, error: 'The coach’s answer didn’t come through. Please try again.', refund: true };
+    // an answer cut short or unreadable still used the service, so it counts
+    if (!a || res.stop_reason === 'max_tokens') return { ok: false, error: 'The coach’s answer didn’t come through. Try asking a shorter question.', refund: false };
     return {
       ok: true,
       answer: {
@@ -70,6 +71,8 @@ export async function askCoach(ask: Ask, text: string, context: string, lang: 'e
   } catch (e) {
     const status = e instanceof Anthropic.APIError ? e.status : undefined;
     console.error('coach error', status, e instanceof Error ? e.message : e);
-    return { ok: false, error: status === 429 || status === 529 ? 'The coach is busy right now. Please try again in a minute.' : 'The coach couldn’t answer just now. Please try again.', refund: true };
+    // handed back only when the service itself failed: overloaded, down, or unreachable
+    const serviceFailed = status === undefined || status === 429 || status >= 500;
+    return { ok: false, error: status === 429 || status === 529 ? 'The coach is busy right now. Please try again in a minute.' : 'The coach couldn’t answer just now. Please try again.', refund: serviceFailed };
   }
 }
