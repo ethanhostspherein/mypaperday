@@ -94,4 +94,3 @@ export function vapidKeys() {
   return (vapid = { publicKey: ecdh.getPublicKey().toString('base64url'), privateKey: ecdh.getPrivateKey().toString('base64url') });
 }
 
-/** A token the cron job sends to /api/push/tick, so strangers can't trigger it. */
