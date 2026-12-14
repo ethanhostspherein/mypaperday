@@ -59,4 +59,8 @@ export const cleared = (...keys: string[]) => keys.forEach(k => tries.delete(k))
 
 export const cleanEmail = (e: unknown) => (typeof e === 'string' ? e.trim().toLowerCase().slice(0, 190) : '');
 export const validEmail = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
-export const clientKey = (req: Request) => 'ip:' + (req.headers.get('x-forwarded-for')?.split(',')[0].trim() || req.headers.get('x-real-ip') || 'local');
+/**
+ * The caller's address as the hosting's own proxy saw it: the last X-Forwarded-For entry, which the proxy appends.
+ * Earlier entries come from the caller and can be made up, so they're ignored.
+ */
+export const clientKey = (req: Request) => 'ip:' + (req.headers.get('x-forwarded-for')?.split(',').pop()?.trim() || req.headers.get('x-real-ip') || 'local');

@@ -2,6 +2,7 @@ import 'server-only';
 import { createECDH, createHmac, randomBytes } from 'node:crypto';
 import { cookies } from 'next/headers';
 import { SignJWT, jwtVerify } from 'jose';
+import { db } from './db';
 
 /*
  * Accounts: Google sign-in, a signed session cookie, and the keys for web push.
@@ -30,7 +31,8 @@ export const devLoginAllowed = () => process.env.NODE_ENV !== 'production';
 /* ---------- session ---------- */
 
 export async function startSession(userId: number) {
-  const token = await new SignJWT({ uid: userId }).setProtectedHeader({ alg: 'HS256' }).setIssuedAt().setExpirationTime('180d').sign(derive('session'));
+  const v = (await db().sessionVersion(userId)) ?? 0;
+  const token = await new SignJWT({ uid: userId, v }).setProtectedHeader({ alg: 'HS256' }).setIssuedAt().setExpirationTime('180d').sign(derive('session'));
   (await cookies()).set(SESSION, token, {
     httpOnly: true, sameSite: 'lax', secure: origin().startsWith('https'), path: '/', maxAge: 180 * 86400,
   });
@@ -46,7 +48,10 @@ export async function sessionUser(): Promise<number | null> {
   if (!token) return null;
   try {
     const { payload } = await jwtVerify(token, derive('session'), { algorithms: ['HS256'] });
-    return typeof payload.uid === 'number' ? payload.uid : null;
+    if (typeof payload.uid !== 'number') return null;
+    // a password reset or account change since this session began ends it
+    const v = await db().sessionVersion(payload.uid);
+    return v != null && v === (payload.v ?? 0) ? payload.uid : null;
   } catch {
     return null;
   }

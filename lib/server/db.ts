@@ -24,6 +24,8 @@ interface Store {
   findByEmail(email: string): Promise<Login | null>;
   setPassword(id: number, pass: string, recovery: string): Promise<void>;
   getUser(id: number): Promise<User | null>;
+  /** goes up whenever the way into an account changes; older sessions stop working. null = no such user */
+  sessionVersion(id: number): Promise<number | null>;
   getItems(user: number, since: number): Promise<Item[]>;
   putItems(user: number, items: Item[]): Promise<void>;
   saveSub(user: number, endpoint: string, sub: string): Promise<void>;
@@ -41,7 +43,7 @@ interface Store {
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS users (
     id INT AUTO_INCREMENT PRIMARY KEY, google_sub VARCHAR(64) NULL UNIQUE, email VARCHAR(190) NOT NULL UNIQUE,
-    name VARCHAR(255) NOT NULL DEFAULT '', picture VARCHAR(500) NOT NULL DEFAULT '', pass VARCHAR(255) NULL, recovery VARCHAR(255) NULL,
+    name VARCHAR(255) NOT NULL DEFAULT '', picture VARCHAR(500) NOT NULL DEFAULT '', pass VARCHAR(255) NULL, recovery VARCHAR(255) NULL, ver INT NOT NULL DEFAULT 0,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
   ) CHARACTER SET utf8mb4`,
   `CREATE TABLE IF NOT EXISTS items (
@@ -85,7 +87,12 @@ function mysqlStore(url: string): Store {
       // Google has verified this email, so it takes over a password account made with it; that password
       // stops working, in case someone else registered the address before its owner came along
       const byEmail = (await rows<{ id: number }>('SELECT id FROM users WHERE email=? AND google_sub IS NULL', [email]))[0];
-      if (byEmail) { await run('UPDATE users SET google_sub=?, picture=?, pass=NULL, recovery=NULL WHERE id=?', [sub, picture, byEmail.id]); return byEmail.id; }
+      if (byEmail) {
+        // the email wasn't proven when that account was made, so whatever it stored is dropped and its sessions end
+        for (const t of ['items', 'push_subs', 'reminders']) await run(`DELETE FROM ${t} WHERE user_id=?`, [byEmail.id]);
+        await run('UPDATE users SET google_sub=?, picture=?, pass=NULL, recovery=NULL, ver=ver+1 WHERE id=?', [sub, picture, byEmail.id]);
+        return byEmail.id;
+      }
       await run('INSERT INTO users (google_sub, email, name, picture) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE email=VALUES(email), name=VALUES(name), picture=VALUES(picture)', [sub, email, name, picture]);
       return (await rows<{ id: number }>('SELECT id FROM users WHERE google_sub=?', [sub]))[0].id;
     },
@@ -101,7 +108,8 @@ function mysqlStore(url: string): Store {
     async findByEmail(email) {
       return (await rows<Login>('SELECT id, pass, recovery FROM users WHERE email=?', [email]))[0] ?? null;
     },
-    async setPassword(id, pass, recovery) { await run('UPDATE users SET pass=?, recovery=? WHERE id=?', [pass, recovery, id]); },
+    async setPassword(id, pass, recovery) { await run('UPDATE users SET pass=?, recovery=?, ver=ver+1 WHERE id=?', [pass, recovery, id]); },
+    async sessionVersion(id) { const r = (await rows<{ ver: number }>('SELECT ver FROM users WHERE id=?', [id]))[0]; return r ? Number(r.ver) : null; },
     async getUser(id) {
       return (await rows<User>('SELECT id, email, name, picture FROM users WHERE id=?', [id]))[0] ?? null;
     },
@@ -148,7 +156,7 @@ function mysqlStore(url: string): Store {
 /* ---------- a local file, for development ---------- */
 
 type FileDb = {
-  users: (User & { sub: string | null; pass?: string | null; recovery?: string | null })[];
+  users: (User & { sub: string | null; pass?: string | null; recovery?: string | null; ver?: number })[];
   items: Record<string, Item[]>;
   subs: { endpoint: string; user: number; sub: string }[];
   reminders: Record<string, (Reminder & { sent?: boolean })[]>;
@@ -164,7 +172,11 @@ function fileStore(): Store {
     async upsertUser(sub, email, name, picture) {
       const db = await load();
       let u = db.users.find(x => x.sub === sub) ?? db.users.find(x => x.email === email && !x.sub);
-      if (u && u.sub !== sub) Object.assign(u, { sub, pass: null, recovery: null });
+      if (u && u.sub !== sub) {
+        Object.assign(u, { sub, pass: null, recovery: null, ver: (u.ver ?? 0) + 1 });
+        delete db.items[u.id]; delete db.reminders[u.id];
+        db.subs = db.subs.filter(s => s.user !== u!.id);
+      }
       if (u) Object.assign(u, { email, name, picture });
       else db.users.push((u = { id: db.users.length + 1, sub, email, name, picture }));
       await save(db);
@@ -185,9 +197,10 @@ function fileStore(): Store {
     async setPassword(id, pass, recovery) {
       const db = await load();
       const u = db.users.find(x => x.id === id);
-      if (u) Object.assign(u, { pass, recovery });
+      if (u) Object.assign(u, { pass, recovery, ver: (u.ver ?? 0) + 1 });
       await save(db);
     },
+    async sessionVersion(id) { const u = (await load()).users.find(x => x.id === id); return u ? u.ver ?? 0 : null; },
     async getUser(id) {
       const u = (await load()).users.find(x => x.id === id);
       return u ? { id: u.id, email: u.email, name: u.name, picture: u.picture } : null;
