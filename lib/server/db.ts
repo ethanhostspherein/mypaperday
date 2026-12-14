@@ -160,6 +160,9 @@ function mysqlStore(url: string): Store {
       return i ? { ...i, t: Number(i.t), st: Number(i.st) } : null;
     },
     async addReminder(user, r) {
+      // at most 20 snoozes kept per person: the oldest go first
+      const old = await rows<{ id: string }>("SELECT id FROM reminders WHERE user_id=? AND id LIKE 'snz:%' AND id<>? ORDER BY at DESC LIMIT 1000 OFFSET 19", [user, r.id]);
+      for (const o of old) await run('DELETE FROM reminders WHERE user_id=? AND id=?', [user, o.id]);
       await run('INSERT INTO reminders (user_id, id, at, text, sent) VALUES (?,?,?,?,0) ON DUPLICATE KEY UPDATE at=VALUES(at), text=VALUES(text), sent=0', [user, r.id, r.at, r.text.slice(0, 200)]);
     },
     async setReminders(user, list) {
@@ -270,7 +273,9 @@ function fileStore(): Store {
     async getItem(user, k) { return ((await load()).items[user] ?? []).find(i => i.k === k) ?? null; },
     async addReminder(user, r) {
       const db = await load();
-      db.reminders[user] = [...(db.reminders[user] ?? []).filter(x => x.id !== r.id), { ...r, sent: false }];
+      const mine = (db.reminders[user] ?? []).filter(x => x.id !== r.id);
+      const snz = mine.filter(x => x.id.startsWith('snz:')).sort((a, b) => b.at - a.at).slice(19).map(x => x.id);
+      db.reminders[user] = [...mine.filter(x => !snz.includes(x.id)), { ...r, sent: false }];
       await save(db);
     },
     async setReminders(user, list) {

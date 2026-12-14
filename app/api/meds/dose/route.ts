@@ -20,16 +20,22 @@ export async function POST(req: Request) {
   if (!m || (body!.action !== 'taken' && body!.action !== 'snooze')) return Response.json({ error: 'Bad request' }, { status: 400 });
   const [, medId, day, time] = m;
 
+  // only a dose of one of this person's own medicines, from the last two days
+  const age = Date.now() - new Date(`${day}T${time}:00`).getTime();
+  if (!(age > -36 * 3600_000 && age < 48 * 3600_000)) return Response.json({ error: 'Too old' }, { status: 400 });
+  const item = await db().getItem(user, KEY);
+  let v: { list?: { id: string; name?: string }[]; log?: Record<string, Record<string, unknown>> } = {};
+  try { v = item ? JSON.parse(item.v) : {}; } catch { return Response.json({ error: 'Unreadable' }, { status: 409 }); }
+  const med = v.list?.find(x => x.id === medId);
+  if (!med) return Response.json({ error: 'No such medicine' }, { status: 404 });
+
   if (body!.action === 'snooze') {
-    const text = typeof body!.text === 'string' && body!.text ? body!.text.slice(0, 200) : 'Medicine reminder';
+    // the text comes from the saved medicine, not from the request
+    const text = `${String(med.name ?? 'Medicine').slice(0, 60)} · snoozed`;
     await db().addReminder(user, { id: `snz:med:${medId}@${day}@${time}`.slice(0, 64), at: Date.now() + 10 * 60_000, text });
     return Response.json({ ok: true });
   }
 
-  const item = await db().getItem(user, KEY);
-  let v: { list?: { id: string }[]; log?: Record<string, Record<string, unknown>> } = {};
-  try { v = item ? JSON.parse(item.v) : {}; } catch { return Response.json({ error: 'Unreadable' }, { status: 409 }); }
-  if (!v.list?.some(x => x.id === medId)) return Response.json({ error: 'No such medicine' }, { status: 404 });
   const log = v.log ?? {};
   log[day] = { ...(log[day] ?? {}), [`${medId}@${time}`]: { s: 'taken', at: Date.now() } };
   // stamped a moment after the stored copy, so it wins over it but not over a newer change from a device
