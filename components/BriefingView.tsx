@@ -141,7 +141,8 @@ function TodayPlan({ day }: { day: string }) {
 
   return (
     <Card aria-labelledby="plan-title" className="relative -rotate-[.4deg] bg-[repeating-linear-gradient(var(--panel)_0_43px,color-mix(in_srgb,var(--acc)_14%,transparent)_43px_44px)] pl-11! before:absolute before:inset-y-0 before:left-8 before:w-[1.5px] before:bg-[#e7a7a0] before:content-['']">
-      <PaperClip className="absolute -top-5 right-8" />
+      {/* clipped over the empty middle of the top edge, clear of the title and the count */}
+      <PaperClip className="absolute -top-5 left-[46%]" />
       <CardHeader title="Today’s plan" id="plan-title">
         <span className="text-[12px] text-mute tabular-nums">{list.length ? (open ? `${open} open` : 'all done') : ''}</span>
       </CardHeader>

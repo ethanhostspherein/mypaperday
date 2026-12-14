@@ -88,12 +88,12 @@ export function Header() {
 
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-[color-mix(in_srgb,var(--panel)_88%,transparent)] backdrop-blur-md print:hidden">
-      <div className="mx-auto grid min-h-14 max-w-[1320px] grid-cols-[1fr_auto_1fr] items-center gap-x-4 gap-y-2 px-5 py-2 max-[860px]:grid-cols-[1fr_auto] max-[860px]:gap-x-3 max-[640px]:px-4">
+      <div className="mx-auto grid min-h-14 max-w-[1320px] grid-cols-[auto_1fr_auto] items-center gap-x-4 gap-y-2 px-5 py-2 max-[1000px]:grid-cols-[1fr_auto] max-[1000px]:gap-x-3 max-[640px]:px-4">
         <Link href="/month" className="flex h-10 items-center gap-2 justify-self-start rounded-lg text-[17px] font-bold text-ink no-underline">
           <Logo /><span className="font-serif text-[19px] tracking-[-.01em]">My<span className="text-acc-strong">Paper</span>Day</span>
         </Link>
 
-        <nav aria-label="Views" className="relative flex gap-0.5 rounded-xl bg-soft p-1 max-[860px]:order-3 max-[860px]:col-span-full max-[860px]:justify-between">
+        <nav aria-label="Views" className="relative flex justify-self-center gap-0.5 rounded-xl bg-soft p-1 max-[1000px]:order-3 max-[1000px]:col-span-full max-[1000px]:justify-between">
           {TABS.map(({ href, label, Icon }, i) => {
             const on = path === href || (href === '/diary' && path === '/review');
             return (
@@ -128,14 +128,9 @@ export function Header() {
             aria-keyshortcuts="Control+K Meta+K /"
             title={`Search notes (${mac ? '⌘K' : 'Ctrl K'} or / )`}
             onClick={() => (finding ? closeFind() : openFind())}
-            className="gap-2 px-3 max-[640px]:w-10 max-[640px]:px-0"
+            className="w-10 px-0"
           >
             <SearchIcon width={18} height={18} />
-            {mac !== null && (
-              <kbd className="rounded-md border border-line bg-soft px-1.5 py-px whitespace-nowrap font-sans text-[11px] font-semibold text-mute max-[1380px]:hidden">
-                {mac ? '⌘K' : 'Ctrl K'}
-              </kbd>
-            )}
           </Button>
           <InstallApp />
           {canTalk && (

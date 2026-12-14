@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { MonitorDown } from 'lucide-react';
 import { Button } from './ui';
 
 type PromptEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
@@ -22,8 +23,9 @@ export function InstallApp() {
 
   if (!prompt) return null;
   return (
-    <Button variant="ghost" className="max-[860px]:hidden" onClick={async () => { await prompt.prompt(); await prompt.userChoice; setPrompt(null); }}>
-      Install app
+    <Button variant="icon" aria-label="Install app" title="Install MyPaperDay as an app" className="rounded-full max-[860px]:hidden"
+      onClick={async () => { await prompt.prompt(); await prompt.userChoice; setPrompt(null); }}>
+      <MonitorDown width={18} height={18} />
     </Button>
   );
 }
