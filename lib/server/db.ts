@@ -1,0 +1,195 @@
+import 'server-only';
+import { promises as fs } from 'node:fs';
+import path from 'node:path';
+import type { Pool, RowDataPacket, ResultSetHeader } from 'mysql2/promise';
+
+/*
+ * Where accounts and synced data live. On Hostinger that's the site's MySQL database
+ * (DATABASE_URL, set by the hosting panel). On a developer's machine without one, a JSON file
+ * under .data/ stands in, so the whole flow can be tried locally.
+ */
+
+export type User = { id: number; email: string; name: string; picture: string };
+/** t: when the change was made on its device; st: when the server got it (what `since` compares) */
+export type Item = { k: string; v: string; t: number; st?: number };
+export type Reminder = { id: string; at: number; text: string };
+export type PushSub = { endpoint: string; sub: string };
+
+interface Store {
+  upsertUser(sub: string, email: string, name: string, picture: string): Promise<number>;
+  getUser(id: number): Promise<User | null>;
+  getItems(user: number, since: number): Promise<Item[]>;
+  putItems(user: number, items: Item[]): Promise<void>;
+  saveSub(user: number, endpoint: string, sub: string): Promise<void>;
+  deleteSub(endpoint: string): Promise<void>;
+  setReminders(user: number, list: Reminder[]): Promise<void>;
+  /** reminders due between `from` and `to` that haven't gone out, with the user's devices */
+  due(from: number, to: number): Promise<{ user: number; r: Reminder; subs: PushSub[] }[]>;
+  markSent(user: number, ids: string[]): Promise<void>;
+  deleteUser(user: number): Promise<void>;
+}
+
+/* ---------- MySQL ---------- */
+
+const SCHEMA = [
+  `CREATE TABLE IF NOT EXISTS users (
+    id INT AUTO_INCREMENT PRIMARY KEY, google_sub VARCHAR(64) NOT NULL UNIQUE, email VARCHAR(255) NOT NULL,
+    name VARCHAR(255) NOT NULL DEFAULT '', picture VARCHAR(500) NOT NULL DEFAULT '', created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  ) CHARACTER SET utf8mb4`,
+  `CREATE TABLE IF NOT EXISTS items (
+    user_id INT NOT NULL, k VARCHAR(80) NOT NULL, v MEDIUMTEXT NOT NULL, t BIGINT NOT NULL, st BIGINT NOT NULL,
+    PRIMARY KEY (user_id, k), INDEX (user_id, st)
+  ) CHARACTER SET utf8mb4`,
+  `CREATE TABLE IF NOT EXISTS push_subs (
+    endpoint VARCHAR(512) NOT NULL PRIMARY KEY, user_id INT NOT NULL, sub TEXT NOT NULL, INDEX (user_id)
+  ) CHARACTER SET utf8mb4`,
+  `CREATE TABLE IF NOT EXISTS reminders (
+    user_id INT NOT NULL, id VARCHAR(64) NOT NULL, at BIGINT NOT NULL, text VARCHAR(200) NOT NULL, sent TINYINT NOT NULL DEFAULT 0,
+    PRIMARY KEY (user_id, id), INDEX (at)
+  ) CHARACTER SET utf8mb4`,
+];
+
+function mysqlStore(url: string): Store {
+  let pool: Promise<Pool> | null = null;
+  const get = () =>
+    (pool ??= (async () => {
+      const { createPool } = await import('mysql2/promise');
+      const u = new URL(url);
+      // localhost can resolve to IPv6, which the database user may not be allowed on
+      const p = createPool({
+        host: u.hostname === 'localhost' ? '127.0.0.1' : u.hostname,
+        port: Number(u.port) || 3306,
+        user: decodeURIComponent(u.username),
+        password: decodeURIComponent(u.password),
+        database: u.pathname.slice(1),
+        connectionLimit: 4,
+        charset: 'utf8mb4',
+      });
+      for (const s of SCHEMA) await p.query(s);
+      return p;
+    })().catch(e => { pool = null; throw e; }));
+
+  const rows = async <T,>(sql: string, args: unknown[] = []) => (await (await get()).query<RowDataPacket[]>(sql, args))[0] as T[];
+  const run = async (sql: string, args: unknown[] = []) => (await (await get()).query<ResultSetHeader>(sql, args))[0];
+
+  return {
+    async upsertUser(sub, email, name, picture) {
+      await run('INSERT INTO users (google_sub, email, name, picture) VALUES (?,?,?,?) ON DUPLICATE KEY UPDATE email=VALUES(email), name=VALUES(name), picture=VALUES(picture)', [sub, email, name, picture]);
+      return (await rows<{ id: number }>('SELECT id FROM users WHERE google_sub=?', [sub]))[0].id;
+    },
+    async getUser(id) {
+      return (await rows<User>('SELECT id, email, name, picture FROM users WHERE id=?', [id]))[0] ?? null;
+    },
+    async getItems(user, since) {
+      return (await rows<Item>('SELECT k, v, t, st FROM items WHERE user_id=? AND st>?', [user, since])).map(i => ({ ...i, t: Number(i.t), st: Number(i.st) }));
+    },
+    async putItems(user, items) {
+      const st = Date.now();
+      for (const i of items)
+        // last write wins, by the time the change was made on its device. MySQL applies these left to
+        // right, so st and v are decided before t is moved on.
+        await run('INSERT INTO items (user_id, k, v, t, st) VALUES (?,?,?,?,?) ON DUPLICATE KEY UPDATE st=IF(VALUES(t)>t, VALUES(st), st), v=IF(VALUES(t)>t, VALUES(v), v), t=GREATEST(t, VALUES(t))', [user, i.k, i.v, i.t, st]);
+    },
+    async saveSub(user, endpoint, sub) {
+      await run('INSERT INTO push_subs (endpoint, user_id, sub) VALUES (?,?,?) ON DUPLICATE KEY UPDATE user_id=VALUES(user_id), sub=VALUES(sub)', [endpoint, user, sub]);
+    },
+    async deleteSub(endpoint) { await run('DELETE FROM push_subs WHERE endpoint=?', [endpoint]); },
+    async setReminders(user, list) {
+      const sent = new Set((await rows<{ id: string }>('SELECT id FROM reminders WHERE user_id=? AND sent=1', [user])).map(r => r.id));
+      await run('DELETE FROM reminders WHERE user_id=?', [user]);
+      for (const r of list) await run('INSERT INTO reminders (user_id, id, at, text, sent) VALUES (?,?,?,?,?)', [user, r.id, r.at, r.text.slice(0, 200), sent.has(r.id) ? 1 : 0]);
+    },
+    async due(from, to) {
+      const list = await rows<{ user_id: number; id: string; at: number; text: string }>('SELECT user_id, id, at, text FROM reminders WHERE sent=0 AND at>? AND at<=?', [from, to]);
+      if (!list.length) return [];
+      const users = [...new Set(list.map(r => r.user_id))];
+      const subs = await rows<{ user_id: number; endpoint: string; sub: string }>(`SELECT user_id, endpoint, sub FROM push_subs WHERE user_id IN (${users.map(() => '?').join(',')})`, users);
+      return list.map(r => ({ user: r.user_id, r: { id: r.id, at: Number(r.at), text: r.text }, subs: subs.filter(s => s.user_id === r.user_id) }));
+    },
+    async markSent(user, ids) {
+      if (ids.length) await run(`UPDATE reminders SET sent=1 WHERE user_id=? AND id IN (${ids.map(() => '?').join(',')})`, [user, ...ids]);
+    },
+    async deleteUser(user) {
+      for (const t of ['items', 'push_subs', 'reminders']) await run(`DELETE FROM ${t} WHERE user_id=?`, [user]);
+      await run('DELETE FROM users WHERE id=?', [user]);
+    },
+  };
+}
+
+/* ---------- a local file, for development ---------- */
+
+type FileDb = {
+  users: (User & { sub: string })[];
+  items: Record<string, Item[]>;
+  subs: { endpoint: string; user: number; sub: string }[];
+  reminders: Record<string, (Reminder & { sent?: boolean })[]>;
+};
+
+function fileStore(): Store {
+  const file = path.join(process.cwd(), '.data', 'dev-db.json');
+  const load = async (): Promise<FileDb> => {
+    try { return JSON.parse(await fs.readFile(file, 'utf8')); } catch { return { users: [], items: {}, subs: [], reminders: {} }; }
+  };
+  const save = async (db: FileDb) => { await fs.mkdir(path.dirname(file), { recursive: true }); await fs.writeFile(file, JSON.stringify(db)); };
+  return {
+    async upsertUser(sub, email, name, picture) {
+      const db = await load();
+      let u = db.users.find(x => x.sub === sub);
+      if (u) Object.assign(u, { email, name, picture });
+      else db.users.push((u = { id: db.users.length + 1, sub, email, name, picture }));
+      await save(db);
+      return u.id;
+    },
+    async getUser(id) {
+      const u = (await load()).users.find(x => x.id === id);
+      return u ? { id: u.id, email: u.email, name: u.name, picture: u.picture } : null;
+    },
+    async getItems(user, since) { return ((await load()).items[user] ?? []).filter(i => (i.st ?? 0) > since); },
+    async putItems(user, items) {
+      const db = await load();
+      const list = (db.items[user] ??= []);
+      const st = Date.now();
+      for (const i of items) {
+        const cur = list.find(x => x.k === i.k);
+        if (!cur) list.push({ ...i, st });
+        else if (i.t > cur.t) Object.assign(cur, i, { st });
+      }
+      await save(db);
+    },
+    async saveSub(user, endpoint, sub) {
+      const db = await load();
+      db.subs = [...db.subs.filter(s => s.endpoint !== endpoint), { endpoint, user, sub }];
+      await save(db);
+    },
+    async deleteSub(endpoint) { const db = await load(); db.subs = db.subs.filter(s => s.endpoint !== endpoint); await save(db); },
+    async setReminders(user, list) {
+      const db = await load();
+      const sent = new Set((db.reminders[user] ?? []).filter(r => r.sent).map(r => r.id));
+      db.reminders[user] = list.map(r => ({ ...r, sent: sent.has(r.id) }));
+      await save(db);
+    },
+    async due(from, to) {
+      const db = await load();
+      return Object.entries(db.reminders).flatMap(([u, list]) =>
+        list.filter(r => !r.sent && r.at > from && r.at <= to).map(r => ({
+          user: Number(u), r, subs: db.subs.filter(s => s.user === Number(u)).map(s => ({ endpoint: s.endpoint, sub: s.sub })),
+        })));
+    },
+    async markSent(user, ids) {
+      const db = await load();
+      for (const r of db.reminders[user] ?? []) if (ids.includes(r.id)) r.sent = true;
+      await save(db);
+    },
+    async deleteUser(user) {
+      const db = await load();
+      db.users = db.users.filter(u => u.id !== user);
+      delete db.items[user]; delete db.reminders[user];
+      db.subs = db.subs.filter(s => s.user !== user);
+      await save(db);
+    },
+  };
+}
+
+let store: Store | null = null;
+export const db = (): Store => (store ??= process.env.DATABASE_URL ? mysqlStore(process.env.DATABASE_URL) : fileStore());
+export const usingFileStore = () => !process.env.DATABASE_URL;

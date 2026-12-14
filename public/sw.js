@@ -1,5 +1,5 @@
 // MyPaperDay offline support: pages network-first with a cached fallback, build assets cache-first.
-const CACHE = 'tackday-v5';
+const CACHE = 'tackday-v6';
 const PHOTOS = 'tackday-photos-v1';
 const SHELL = ['/today', '/month', '/diary', '/desk', '/journal', '/focus', '/manifest.webmanifest', '/icons/192', '/icons/512'];
 
@@ -28,6 +28,8 @@ self.addEventListener('fetch', e => {
     return;
   }
   if (url.origin !== location.origin) return;
+  // accounts, sync and the daily feeds always go to the network
+  if (url.pathname.startsWith('/api/')) return;
 
   if (url.pathname.startsWith('/_next/static/') || url.pathname.startsWith('/icons/')) {
     e.respondWith(
@@ -51,4 +53,23 @@ self.addEventListener('fetch', e => {
       })
       .catch(() => caches.match(req).then(hit => hit || caches.match('/month'))),
   );
+});
+
+// Reminders sent by the server arrive here, even with MyPaperDay closed.
+self.addEventListener('push', e => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch {}
+  e.waitUntil(self.registration.showNotification(d.title || 'MyPaperDay', {
+    body: d.body || '', tag: d.tag, icon: '/icons/192', badge: '/icons/192', data: { url: d.url || '/today' },
+  }));
+});
+
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const url = (e.notification.data && e.notification.data.url) || '/today';
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+    const open = list.find(c => new URL(c.url).origin === location.origin);
+    if (open) { open.focus(); return open.navigate(url); }
+    return self.clients.openWindow(url);
+  }));
 });

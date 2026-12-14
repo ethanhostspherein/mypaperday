@@ -6,6 +6,7 @@ import { PlannerProvider } from '@/components/PlannerProvider';
 import { Header } from '@/components/Header';
 import { NoteDialog } from '@/components/NoteDialog';
 import { MotionRoot } from '@/components/MotionRoot';
+import { AccountBoot } from '@/components/AccountBoot';
 
 const figtree = Figtree({ subsets: ['latin'], variable: '--font-figtree' });
 const fraunces = Fraunces({ subsets: ['latin'], weight: ['500', '700'], variable: '--font-fraunces' });
@@ -40,6 +41,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             {/* width and padding come from base.css (the week widens it); paper gets the whole page */}
             <main className="print:m-0 print:max-w-none print:p-0">{children}</main>
             <NoteDialog />
+            <AccountBoot />
           </PlannerProvider>
         </MotionRoot>
       </body>

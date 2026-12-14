@@ -78,7 +78,7 @@ export function QuickAdd({ open, setOpen, voice, onVoiceUsed }: { open: boolean;
         aria-haspopup="dialog"
         onClick={() => (open ? close() : setOpen(true))}
         aria-label="Jot a note"
-        className="bg-gold! text-gold-ink! shadow-[0_6px_14px_-8px_#b9781a99]! max-[860px]:px-3 max-[420px]:w-10 max-[420px]:px-0"
+        className="whitespace-nowrap bg-gold! text-gold-ink! shadow-[0_6px_14px_-8px_#b9781a99]! max-[860px]:px-3 max-[420px]:w-10 max-[420px]:px-0"
       >
         <PlusIcon width={16} height={16} /><span className="max-[420px]:sr-only">{tr('Jot a note')}</span>
       </Button>

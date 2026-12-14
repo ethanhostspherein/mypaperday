@@ -7,6 +7,7 @@ import { PrintIcon, SlidersIcon } from './Icons';
 import { PopGroup, PopPanel, usePopover } from './Popover';
 import { Button, Seg, cx } from './ui';
 import { DailySettings } from './DailySettings';
+import { AccountSettings } from './AccountSettings';
 import { applyAppearance, setPrefs, usePrefs, type Appearance } from '@/lib/prefs';
 import { THEMES, photoUrl, type ThemeId } from '@/lib/photos';
 import { parseKey } from '@/lib/dates';
@@ -42,6 +43,7 @@ export function Settings() {
       <AnimatePresence>
         {open && (
           <PopPanel ref={box} role="dialog" aria-label="Settings" className="max-h-[calc(100dvh-90px)] overflow-y-auto overscroll-contain max-[640px]:max-h-[calc(100dvh-80px)]">
+            <AccountSettings />
             <PopGroup legend="Appearance">
               <Seg
                 id="appearance"

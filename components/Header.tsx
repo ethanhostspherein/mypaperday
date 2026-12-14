@@ -132,7 +132,7 @@ export function Header() {
           >
             <SearchIcon width={18} height={18} />
             {mac !== null && (
-              <kbd className="rounded-md border border-line bg-soft px-1.5 py-px font-sans text-[11px] font-semibold text-mute max-[640px]:hidden">
+              <kbd className="rounded-md border border-line bg-soft px-1.5 py-px whitespace-nowrap font-sans text-[11px] font-semibold text-mute max-[1380px]:hidden">
                 {mac ? '⌘K' : 'Ctrl K'}
               </kbd>
             )}
