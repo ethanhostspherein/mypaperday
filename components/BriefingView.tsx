@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { motion } from 'motion/react';
-import { ArrowRight, MapPin } from 'lucide-react';
+import { ArrowRight, MapPin, NotebookPen } from 'lucide-react';
 import { usePlanner } from './PlannerProvider';
 import { Button, Card, CardHeader, Check, cx } from './ui';
 import { PlusIcon } from './Icons';
@@ -19,6 +19,7 @@ import { CarryOver, CheckInCard, DayProgress, RoutinesCard, WaterCard } from './
 import { MedsCard } from './Meds';
 import { MoveCard, ReadingCard, SleepCard } from './BodyCards';
 import { ChallengesCard } from './Challenges';
+import { DaysWithoutCard, HabitOfWeekCard, StarCard } from './ExtraCards';
 import { useForecast, useHolidays } from '@/lib/daily';
 import { useMonthPhotos } from '@/lib/monthPhoto';
 import { DOW, MONTHS, WEEKDAYS, dowIndex, parseKey, startOfWeek, dateKey, addDays } from '@/lib/dates';
@@ -45,7 +46,7 @@ export function BriefingView() {
       <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_330px] items-start gap-5 max-[1180px]:grid-cols-[minmax(0,1fr)_330px] max-[760px]:grid-cols-[minmax(0,1fr)]">
         <motion.div variants={rise} className="grid gap-5"><TodayPlan day={today} /><CheckInCard day={today} /></motion.div>
         <motion.div variants={rise} className="grid gap-5"><RoutinesCard day={today} /><WaterCard day={today} /><CoachCard day={today} /></motion.div>
-        <motion.aside variants={rise} aria-label="More for today" className="grid gap-5 max-[1180px]:col-span-full max-[1180px]:grid-cols-2 max-[760px]:grid-cols-1">
+        <motion.aside variants={rise} aria-label="More for today" className="grid items-start gap-5 max-[1180px]:col-span-full max-[1180px]:grid-cols-2 max-[760px]:grid-cols-1">
           <MedsCard day={today} />
           <Countdowns />
           <FocusMini />
@@ -55,6 +56,11 @@ export function BriefingView() {
         <SleepCard day={today} />
         <MoveCard day={today} />
         <ReadingCard day={today} />
+      </motion.section>
+      <motion.section variants={rise} aria-label="Little habits" className="grid grid-cols-3 items-start gap-5 max-[1180px]:grid-cols-2 max-[760px]:grid-cols-1">
+        <HabitOfWeekCard day={today} />
+        <DaysWithoutCard day={today} />
+        <StarCard day={today} />
       </motion.section>
       <motion.div variants={rise}><ChallengesCard /></motion.div>
       <motion.div variants={rise}><MorningPaper day={today} /></motion.div>
@@ -153,7 +159,7 @@ function TodayPlan({ day }: { day: string }) {
     <Card aria-labelledby="plan-title" className="relative -rotate-[.4deg] bg-[repeating-linear-gradient(var(--panel)_0_43px,color-mix(in_srgb,var(--acc)_14%,transparent)_43px_44px)] pl-11! before:absolute before:inset-y-0 before:left-8 before:w-[1.5px] before:bg-[#e7a7a0] before:content-['']">
       {/* clipped over the empty middle of the top edge, clear of the title and the count */}
       <PaperClip className="absolute -top-5 left-[46%]" />
-      <CardHeader title="Today’s plan" id="plan-title">
+      <CardHeader title="Today’s plan" id="plan-title" icon={NotebookPen}>
         <span className="text-[12px] text-mute tabular-nums">{list.length ? (open ? `${open} open` : 'all done') : ''}</span>
       </CardHeader>
       {ordered.length ? (

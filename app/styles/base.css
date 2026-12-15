@@ -27,6 +27,8 @@
   --green: #cfe8d9;
   --orange: #f7d2b0;
   --hand: var(--font-kalam), 'Segoe Print', cursive;
+  /* handwriting ink for ticks and pen marks outside the diary (the diary sets its own) */
+  --hand-ink: light-dark(#1f2b4d, #dfe5f6);
   /* real-material textures (generated noise, no image files): paper grain, kraft fibres and specks, wood grain, tape fibres */
   --grain: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27240%27%20height%3D%27240%27%3E%3Cfilter%20id%3D%27n%27%3E%3CfeTurbulence%20type%3D%27fractalNoise%27%20baseFrequency%3D%27.85%27%20numOctaves%3D%273%27%20stitchTiles%3D%27stitch%27%2F%3E%3CfeColorMatrix%20values%3D%270%200%200%200%20.35%200%200%200%200%20.28%200%200%200%200%20.2%200%200%200%20.09%200%27%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D%27100%25%27%20height%3D%27100%25%27%20filter%3D%27url(%23n)%27%2F%3E%3C%2Fsvg%3E");
   --fibres: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27240%27%20height%3D%27240%27%3E%3Cfilter%20id%3D%27f%27%3E%3CfeTurbulence%20type%3D%27fractalNoise%27%20baseFrequency%3D%27.012%20.32%27%20numOctaves%3D%273%27%20seed%3D%274%27%20stitchTiles%3D%27stitch%27%2F%3E%3CfeColorMatrix%20values%3D%270%200%200%200%20.3%200%200%200%200%20.2%200%200%200%200%20.1%200%200%200%20.22%200%27%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D%27100%25%27%20height%3D%27100%25%27%20filter%3D%27url(%23f)%27%2F%3E%3C%2Fsvg%3E");
@@ -194,3 +196,58 @@ main:has([data-week]) { max-width: 1680px; }
 .pillbox-cell.is-picked .pillbox-tray { outline: 2px solid #1f5a63; outline-offset: 1px; }
 .pillbox-cell:focus-visible { outline: 2px solid #1f5a63; outline-offset: 3px; border-radius: 10px; }
 .pillbox-missed { position: absolute; top: -3px; right: -2px; width: 8px; height: 8px; border-radius: 50%; background: #e0565b; box-shadow: 0 0 0 2px #fbfaf7; }
+
+/* ============ Night glass (Settings › Appearance › Night) ============
+   Deep plum lit from behind by violet and rose light; every card is a pane of frosted glass with a
+   bright cut edge. Unlayered on purpose, so it beats the paper utilities. The real objects
+   (pill box, pedometer, meter, counter) stay themselves and sit on the glass. */
+:root[data-scheme='night'] {
+  color-scheme: dark; --lightningcss-light: ; --lightningcss-dark: initial;
+  --bg: #130d24;
+  --panel: rgb(46 33 82 / .5);
+  --paper: rgb(50 36 88 / .55);
+  --ink: #f5f0ff;
+  --mute: #b9acd8;
+  --line: rgb(255 255 255 / .13);
+  --soft: rgb(255 255 255 / .075);
+  --acc: #b893ff;
+  --acc-strong: #cfb3ff;
+  --acc-ink: #1c1036;
+  --gold: #f4a9d6;
+  --gold-ink: #2b0f2a;
+  --ring: #8fe3b6;
+  --cover: #3d2b70;
+  --hand-ink: #e9e2ff;
+}
+:root[data-scheme='night'] body {
+  background:
+    radial-gradient(55% 45% at 12% -5%, #7b4ce07a, transparent 70%),
+    radial-gradient(45% 40% at 100% 18%, #d0609f55, transparent 70%),
+    radial-gradient(60% 50% at 40% 105%, #4232a080, transparent 70%),
+    linear-gradient(180deg, #1b1236, #0f0a1e 70%);
+  background-attachment: fixed;
+}
+:root[data-scheme='night'] .paper-grain { background-image: none; }
+/* frost only the outer surfaces: glass inside glass renders grey */
+:root[data-scheme='night'] .card,
+:root[data-scheme='night'] .bg-paper.rounded-2xl,
+:root[data-scheme='night'] [role='dialog'].bg-panel,
+:root[data-scheme='night'] [role='menu'].bg-panel { -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5); }
+:root[data-scheme='night'] .card .card { -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root[data-scheme='night'] .card,
+:root[data-scheme='night'] .bg-paper.rounded-2xl {
+  background:
+    linear-gradient(155deg, rgb(255 255 255 / .14), rgb(255 255 255 / .045) 38%, rgb(255 255 255 / .015) 70%, rgb(255 255 255 / .06)),
+    rgb(38 27 70 / .46);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .26), inset 0 0 0 1px rgb(255 255 255 / .09), inset 0 -1px 0 rgb(0 0 0 / .25), 0 24px 60px -28px #05010fcc;
+}
+/* dialogs and menus: thicker glass, so text behind never shows through */
+:root[data-scheme='night'] [role='dialog'].bg-panel,
+:root[data-scheme='night'] [role='menu'].bg-panel { background: linear-gradient(160deg, rgb(255 255 255 / .08), transparent 40%), rgb(31 22 58 / .97); }
+:root[data-scheme='night'] select option { background: #24193f; color: #f5f0ff; }
+:root[data-scheme='night'] .card-ico { background: linear-gradient(160deg, rgb(255 255 255 / .2), rgb(255 255 255 / .05)); box-shadow: inset 0 1px 0 rgb(255 255 255 / .35); }
+:root[data-scheme='night'] .status-chip { box-shadow: inset 0 1px 0 rgb(255 255 255 / .18); }
+:root[data-scheme='night'] .dot-number .lit { filter: drop-shadow(0 0 2px currentColor); }
+:root[data-scheme='night'] .pillbox { background: linear-gradient(180deg, #e9e5dc, #cbc5b9); }
+:root[data-scheme='night'] .graph-paper,
+:root[data-scheme='night'] .ruled { filter: brightness(.9); }

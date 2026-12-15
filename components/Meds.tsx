@@ -3,8 +3,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { BellRing, CalendarDays, ChevronLeft, ChevronRight, Pencil, Plus, Printer, Trash2, X } from 'lucide-react';
-import { Button, Card, CardHeader, cx } from './ui';
+import { BellRing, CalendarDays, ChevronLeft, ChevronRight, Pencil, Plus, Printer, Trash2, X, Pill as PillIcon } from 'lucide-react';
+import { Button, Card, CardHeader, cx, progressStatus } from './ui';
 import { usePlanner } from './PlannerProvider';
 import { addDays, dateKey, parseKey } from '@/lib/dates';
 import {
@@ -151,7 +151,7 @@ export function MedsCard({ day: today }: { day: string }) {
 
   return (
     <Card aria-labelledby="meds-title">
-      <CardHeader title="Vitamins & medicines" id="meds-title" meta={doses.length ? `${taken}/${doses.length}` : undefined}>
+      <CardHeader title="Vitamins & medicines" id="meds-title" icon={PillIcon} status={doses.length ? progressStatus(taken / doses.length, ['All taken', 'Getting there', 'Not yet']) : null} meta={doses.length ? `${taken}/${doses.length}` : undefined}>
         {s.list.length > 0 && (
           <>
             <Button variant="icon-sm" aria-label="History" title="History" onClick={() => setManage('history')}><CalendarDays size={15} /></Button>

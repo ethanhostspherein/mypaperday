@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { X } from 'lucide-react';
+import { X, Trophy } from 'lucide-react';
 import { Button, Card, CardHeader, cx } from './ui';
 import { Sticker } from './Stickers';
 import { usePlanner } from './PlannerProvider';
@@ -35,7 +35,7 @@ function Chart({ c, today }: { c: Challenge; today: string }) {
     <div className="rounded-xl bg-[#fffdf6] p-3 shadow-[0_1px_0_#fff_inset,0_6px_14px_-10px_#0007] ring-1 ring-[#e7dfcb]">
       <div className="mb-2 flex items-start gap-2">
         <div className="min-w-0 flex-1">
-          <p className="m-0 font-hand text-[21px] leading-tight text-[var(--hand-ink,#2b2a33)]">{c.title}</p>
+          <p className="m-0 font-hand text-[21px] leading-tight text-[#2b2a33]">{c.title}</p>
           <p className="m-0 text-[12px] text-mute tabular-nums">
             {over ? `Finished · ${done} of ${c.length} days` : `Day ${dayN} of ${c.length} · ${done} kept`}
             {c.auto && ` · fills in ${AUTO_NOTE[c.auto]}`}
@@ -84,7 +84,7 @@ export function ChallengesCard() {
 
   return (
     <Card aria-labelledby="chal-title">
-      <CardHeader title="30-day challenges" id="chal-title" meta={list.length ? `${list.length} going` : undefined}>
+      <CardHeader title="30-day challenges" id="chal-title" icon={Trophy} meta={list.length ? `${list.length} going` : undefined}>
         <Button variant="ghost" onClick={() => setAdding(a => !a)} aria-expanded={adding}>{adding ? 'Close' : 'New challenge'}</Button>
       </CardHeader>
 

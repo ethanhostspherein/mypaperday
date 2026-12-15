@@ -1,4 +1,5 @@
 'use client';
+import { Droplet } from 'lucide-react';
 import { useState } from 'react';
 import { Button, Card, CardHeader, cx } from './ui';
 import { usePlanner } from './PlannerProvider';
@@ -20,7 +21,7 @@ export function CycleCard() {
   if (!c.on) {
     return (
       <Card aria-labelledby="cycle-title">
-        <CardHeader title="Cycle" id="cycle-title" />
+        <CardHeader title="Cycle" id="cycle-title" icon={Droplet} />
         <p className="m-0 text-[13px] leading-snug text-mute text-pretty">Track your period and see when the next one is likely. It stays on this device and is never sent anywhere.</p>
         <Button className="mt-3" onClick={() => setCycle({ on: true })}>Track my cycle</Button>
       </Card>
@@ -34,7 +35,7 @@ export function CycleCard() {
 
   return (
     <Card aria-labelledby="cycle-title">
-      <CardHeader title="Cycle" id="cycle-title" meta={now ? `day ${now.day} of ${now.len}` : undefined}>
+      <CardHeader title="Cycle" id="cycle-title" icon={Droplet} meta={now ? `day ${now.day} of ${now.len}` : undefined}>
         <Button variant="link" className="text-[13px]!" onClick={() => setEdit(e => !e)} aria-expanded={edit}>{edit ? 'Done' : 'Settings'}</Button>
       </CardHeader>
 

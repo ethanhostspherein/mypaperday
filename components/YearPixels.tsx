@@ -1,4 +1,5 @@
 'use client';
+import { Grid3x3 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Card, CardHeader, cx } from './ui';
 import { ChevronLeft, ChevronRight } from './Icons';
@@ -28,7 +29,7 @@ export function YearPixels() {
 
   return (
     <Card aria-labelledby="pixels-title">
-      <CardHeader title="Year in pixels" id="pixels-title" meta={`${coloured} days`}>
+      <CardHeader title="Year in pixels" id="pixels-title" icon={Grid3x3} meta={`${coloured} days`}>
         <div className="flex items-center">
           <button type="button" aria-label="Previous year" onClick={() => setYear(y => y - 1)} className="grid size-8 cursor-pointer place-items-center rounded-full border-0 bg-transparent text-mute hover:bg-soft hover:text-ink"><ChevronLeft /></button>
           <span className="text-[13px] font-semibold tabular-nums">{year}</span>

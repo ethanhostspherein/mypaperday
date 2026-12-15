@@ -50,7 +50,7 @@
 
 /* dark: utilities follow the saved choice, or the system when it's Auto */
 @custom-variant dark {
-  &:where([data-scheme='dark'], [data-scheme='dark'] *) { @slot; }
+  &:where([data-scheme='dark'], [data-scheme='dark'] *, [data-scheme='night'], [data-scheme='night'] *) { @slot; }
   @media (prefers-color-scheme: dark) { &:where(:root:not([data-scheme='light']) *, :root:not([data-scheme='light'])) { @slot; } }
 }
 

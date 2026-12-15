@@ -1,4 +1,5 @@
 'use client';
+import { Compass } from 'lucide-react';
 
 import { useRef, useState } from 'react';
 import { Card, CardHeader, cx } from './ui';
@@ -58,7 +59,7 @@ export function LifeWheel() {
 
   return (
     <Card aria-labelledby="wheel-title" className="@container">
-      <CardHeader title="Wheel of life" id="wheel-title" meta={avg ? `${MONTHS[m - 1]} · average ${avg}` : MONTHS[m - 1]} />
+      <CardHeader title="Wheel of life" id="wheel-title" icon={Compass} meta={avg ? `${MONTHS[m - 1]} · average ${avg}` : MONTHS[m - 1]} />
 
       <div className="grid items-center gap-4 @[680px]:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
       <div className="relative mx-auto w-full max-w-[400px] rounded-xl bg-[#fbf8f0] p-1 shadow-[inset_0_0_0_1px_#e6dcc6,0_8px_16px_-12px_#0007]">

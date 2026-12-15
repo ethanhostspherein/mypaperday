@@ -2,9 +2,10 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Minus, Smartphone, X } from 'lucide-react';
-import { Button, Card, CardHeader, Check, cx } from './ui';
+import { Minus, Smartphone, X, Moon, Footprints, BookOpen } from 'lucide-react';
+import { Button, Card, CardHeader, Check, cx, progressStatus } from './ui';
 import { InkTick } from './WeekEntry';
+import { SlideToDone } from './ExtraCards';
 import { addDays, dateKey, DOW, parseKey } from '@/lib/dates';
 import { t } from '@/lib/motion';
 import {
@@ -116,7 +117,7 @@ export function SleepCard({ day }: { day: string }) {
 
   return (
     <Card aria-labelledby="sleep-title">
-      <CardHeader title="Sleep" id="sleep-title" meta={s ? `${hoursLabel(s.min)} · ${sleepWord(s.min, h.goals.sleepH)}` : `Goal ${h.goals.sleepH} h`}>
+      <CardHeader title="Sleep" id="sleep-title" icon={Moon} status={s ? progressStatus(s.min / (h.goals.sleepH * 60 - 15), ['Rested', 'Getting there', 'Short night']) : null} meta={s ? `${hoursLabel(s.min)} · ${sleepWord(s.min, h.goals.sleepH)}` : `Goal ${h.goals.sleepH} h`}>
         {s?.src === 'health' && <FromPhone />}
       </CardHeader>
       <SleepMeter min={s?.min ?? null} goalH={h.goals.sleepH} />
@@ -193,7 +194,7 @@ export function MoveCard({ day }: { day: string }) {
 
   return (
     <Card aria-labelledby="move-title">
-      <CardHeader title="Move" id="move-title" meta={`${daysMoved} of ${h.goals.workoutsWk} workouts this week`}>
+      <CardHeader title="Move" id="move-title" icon={Footprints} status={progressStatus(daysMoved / h.goals.workoutsWk, ['Week done', 'Getting there', 'Not yet'])} meta={`${daysMoved} of ${h.goals.workoutsWk} workouts this week`}>
         {(d?.steps?.src === 'health' || d?.workouts?.some(w => w.src === 'health')) && <FromPhone />}
       </CardHeader>
 
@@ -262,8 +263,8 @@ export function MoveCard({ day }: { day: string }) {
           className="min-h-10 rounded-full border border-line bg-soft px-3 text-[14px] tabular-nums">
           {[10, 15, 20, 30, 45, 60, 90].map(m => <option key={m} value={m}>{m} min</option>)}
         </select>
-        <Button variant="ghost" type="submit">Log it</Button>
       </form>
+      <SlideToDone className="mt-2.5" label={`Slide when your ${kind.toLowerCase()} is done`} onDone={() => addWorkout(day, kind, mins)} />
     </Card>
   );
 }
@@ -302,7 +303,7 @@ export function ReadingCard({ day }: { day: string }) {
 
   return (
     <Card aria-labelledby="read-title">
-      <CardHeader title="Reading" id="read-title" meta={`${pages} of ${h.goals.pages} pages`}>
+      <CardHeader title="Reading" id="read-title" icon={BookOpen} status={progressStatus(pages / h.goals.pages)} meta={`${pages} of ${h.goals.pages} pages`}>
         <label className="flex items-center gap-1 text-[12px] text-mute">
           Goal
           <select value={h.goals.pages} onChange={e => setGoals({ pages: Number(e.target.value) })} aria-label="Daily page goal"

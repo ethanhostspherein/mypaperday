@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { X } from 'lucide-react';
+import { X, Sticker as StickerIcon } from 'lucide-react';
 import { usePlanner } from './PlannerProvider';
 import { JournalLine } from './DailyBits';
 import { ChevronLeft, ChevronRight, ShareIcon } from './Icons';
@@ -227,7 +227,7 @@ function StickerSheet({ day }: { day: string }) {
   const full = placed >= MAX_STICKERS;
   return (
     <Card aria-labelledby="sheet-title">
-      <CardHeader title="Stickers" id="sheet-title" meta={full ? 'This page is full' : 'Tap one to stick it on the page'} />
+      <CardHeader title="Stickers" id="sheet-title" icon={StickerIcon} meta={full ? 'This page is full' : 'Tap one to stick it on the page'} />
       {/* the backing sheet: glossy, with faint kiss-cut outlines */}
       <div className="rounded-[10px] bg-[linear-gradient(160deg,#ffffff,#eef1f4_45%,#e3e7ec)] p-4 shadow-[inset_0_0_0_1px_#d5dbe2,inset_0_1px_0_#fff,0_2px_6px_-2px_#0000002e]">
         <ul className="m-0 grid list-none grid-cols-5 gap-3 p-0 max-[520px]:grid-cols-4">

@@ -2,7 +2,8 @@
 
 import { useMemo } from 'react';
 import { motion } from 'motion/react';
-import { Card, cx } from './ui';
+import { ChartColumn } from 'lucide-react';
+import { Card, CardHeader, cx } from './ui';
 import { ease } from '@/lib/motion';
 import type { Session } from './PlannerProvider';
 import { DOW, addDays, dateKey, dowIndex, parseKey, startOfWeek } from '@/lib/dates';
@@ -47,7 +48,6 @@ function computeStats(sessions: Session[], now: Date) {
 }
 
 const W = 280, H = 132, TOP = 18, BASE = 104, BAR = 22;
-const H2 = 'm-0 mb-3 text-sm font-semibold';
 
 function Stat({ label, value, unit, sub }: { label: string; value: number; unit?: string; sub?: string }) {
   return (
@@ -66,8 +66,8 @@ export function FocusStats({ sessions }: { sessions: Session[] }) {
 
   if (!sessions.length) {
     return (
-      <Card className="px-[22px] pt-5 pb-4" aria-labelledby="fstats-h">
-        <h2 id="fstats-h" className={H2}>Your focus</h2>
+      <Card aria-labelledby="fstats-h">
+        <CardHeader title="Your focus" id="fstats-h" icon={ChartColumn} />
         <p className="m-0 text-sm text-mute">Your first session will start a streak.</p>
       </Card>
     );
@@ -79,8 +79,8 @@ export function FocusStats({ sessions }: { sessions: Session[] }) {
   const summary = `Minutes focused, last 7 days: ${s.days.map(d => `${d.label} ${d.minutes}`).join(', ')}`;
 
   return (
-    <Card className="px-[22px] pt-5 pb-4" aria-labelledby="fstats-h">
-      <h2 id="fstats-h" className={H2}>Your focus</h2>
+    <Card aria-labelledby="fstats-h">
+      <CardHeader title="Your focus" id="fstats-h" icon={ChartColumn} />
       <dl className="m-0 mb-3 grid grid-cols-4 gap-2 max-[420px]:grid-cols-2">
         <Stat label="Streak" value={s.streak} unit={s.streak === 1 ? 'day' : 'days'} sub={`Best ${s.best}`} />
         <Stat label="Today" value={s.todayMins} unit="min" />

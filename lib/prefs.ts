@@ -5,7 +5,8 @@ import type { Lang } from './i18n';
 import { isCountry, type Country, type NewsSection, type Place } from './sources';
 
 /** Look-and-feel and daily-feed settings, kept on this device. */
-export type Appearance = 'system' | 'light' | 'dark';
+/** night: the Night glass look, frosted glass on deep plum (always dark) */
+export type Appearance = 'system' | 'light' | 'dark' | 'night';
 export type Prefs = {
   theme: ThemeId;
   appearance: Appearance;
@@ -56,8 +57,11 @@ export function applyAppearance(a: Appearance) {
   // the CSS build turns light-dark() into variables keyed off the system setting;
   // data-scheme (see styles/base.css) points them at the saved choice instead
   const el = document.documentElement;
-  el.style.colorScheme = a === 'system' ? '' : a;
+  el.style.colorScheme = a === 'system' ? '' : a === 'night' ? 'dark' : a;
   if (a === 'system') delete el.dataset.scheme; else el.dataset.scheme = a;
+  // the phone's status bar takes the page's colour
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', a === 'night' ? '#1b1236' : '#1f5a63');
 }
 
 export function setPrefs(patch: Partial<Prefs>) {
@@ -80,4 +84,4 @@ export function usePrefs(): Prefs {
 }
 
 /** Runs before first paint (inlined in <head>) so a dark page never flashes light. */
-export const PREFS_BOOT = `try{var p=JSON.parse(localStorage.getItem('${KEY}')||'{}');if(p.appearance==='light'||p.appearance==='dark'){document.documentElement.style.colorScheme=p.appearance;document.documentElement.dataset.scheme=p.appearance}if(p.lang==='hi')document.documentElement.lang='hi'}catch(e){}`;
+export const PREFS_BOOT = `try{var p=JSON.parse(localStorage.getItem('${KEY}')||'{}');if(p.appearance==='light'||p.appearance==='dark'||p.appearance==='night'){document.documentElement.style.colorScheme=p.appearance==='night'?'dark':p.appearance;document.documentElement.dataset.scheme=p.appearance}if(p.lang==='hi')document.documentElement.lang='hi'}catch(e){}`;

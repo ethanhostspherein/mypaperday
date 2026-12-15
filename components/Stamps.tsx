@@ -1,4 +1,5 @@
 'use client';
+import { Stamp } from 'lucide-react';
 import { useId, useMemo } from 'react';
 import { Card, CardHeader } from './ui';
 import { usePlanner } from './PlannerProvider';
@@ -117,7 +118,7 @@ export function StampsCard() {
   const got = stamps.filter(s => s.earned).length;
   return (
     <Card aria-labelledby="stamps-title">
-      <CardHeader title="Stamps" id="stamps-title" meta={`${got} of ${stamps.length}`} />
+      <CardHeader title="Stamps" id="stamps-title" icon={Stamp} meta={`${got} of ${stamps.length}`} />
       <ul className="m-0 grid list-none grid-cols-4 gap-x-1 gap-y-2 p-0 max-[400px]:grid-cols-3">
         {stamps.map((s, i) => (
           <li key={s.id} className="grid justify-items-center gap-0.5 text-center" title={s.earned ? s.title : s.hint}>

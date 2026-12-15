@@ -12,7 +12,7 @@ import { applyAppearance, setPrefs, usePrefs, type Appearance } from '@/lib/pref
 import { THEMES, photoUrl, type ThemeId } from '@/lib/photos';
 import { parseKey } from '@/lib/dates';
 
-const APPEARANCES = ['system', 'light', 'dark'] as const satisfies readonly Appearance[];
+const APPEARANCES = ['system', 'light', 'dark', 'night'] as const satisfies readonly Appearance[];
 const HINT = 'mt-2 mb-0 text-[13px] leading-snug text-mute text-pretty';
 
 export function Settings() {
@@ -59,6 +59,7 @@ export function Settings() {
                 onChange={a => setPrefs({ appearance: a })}
                 render={a => (a === 'system' ? 'Auto' : a[0].toUpperCase() + a.slice(1))}
               />
+              {appearance === 'night' && <p className={HINT}>Night glass: frosted glass on deep plum, lit from behind.</p>}
             </PopGroup>
             <PopGroup legend="Language · भाषा">
               <Seg

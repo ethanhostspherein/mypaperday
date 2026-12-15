@@ -4,11 +4,11 @@ import { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useT } from '@/lib/i18n';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { Minus, Plus, X } from 'lucide-react';
+import { Minus, Plus, X, Smile, ListChecks, GlassWater } from 'lucide-react';
 import Link from 'next/link';
 import { usePlanner } from './PlannerProvider';
 import { MOOD_INK } from './YearPixels';
-import { Button, Card, CardHeader, Check, Seg, cx } from './ui';
+import { Button, Card, CardHeader, Check, Seg, cx, progressStatus } from './ui';
 import { addDays, dateKey, parseKey } from '@/lib/dates';
 import { ease, t } from '@/lib/motion';
 import {
@@ -93,7 +93,7 @@ export function CheckInCard({ day }: { day: string }) {
 
   return (
     <Card aria-labelledby="checkin-title">
-      <CardHeader title="How’s today?" id="checkin-title" meta={c?.sleep != null ? `Slept ${c.sleep} h` : undefined} />
+      <CardHeader title="How’s today?" id="checkin-title" icon={Smile} meta={c?.sleep != null ? `Slept ${c.sleep} h` : undefined} />
       <div className="grid gap-4">
         <div className="flex flex-wrap items-center gap-3">
           <span className="w-16 text-[13px] font-semibold text-mute">Sleep</span>
@@ -168,7 +168,7 @@ export function RoutinesCard({ day }: { day: string }) {
 
   return (
     <Card aria-labelledby="routine-title">
-      <CardHeader title="Routines" id="routine-title" meta={items.length ? `${count}/${items.length}` : undefined} />
+      <CardHeader title="Routines" id="routine-title" icon={ListChecks} status={items.length ? progressStatus(count / items.length, ['All done', 'Getting there', 'Not yet']) : null} meta={items.length ? `${count}/${items.length}` : undefined} />
       <Seg id="routine-kind" label="Which routine" options={['morning', 'evening'] as const} value={kind} onChange={setKind} render={v => tr(v === 'morning' ? 'Morning' : 'Evening')} className="mb-3" />
       <ul className="m-0 grid list-none p-0">
         <AnimatePresence initial={false}>
@@ -208,7 +208,7 @@ export function WaterCard({ day }: { day: string }) {
   const f = Math.min(1, n / w.goal);
   return (
     <Card aria-labelledby="water-title">
-      <CardHeader title="Water" id="water-title" meta={`${n} of ${w.goal} glasses`}>
+      <CardHeader title="Water" id="water-title" icon={GlassWater} status={progressStatus(n / w.goal)} meta={`${n} of ${w.goal} glasses`}>
         <label className="flex items-center gap-1 text-[12px] text-mute">
           Goal
           <select value={w.goal} onChange={e => setWaterGoal(Number(e.target.value))} aria-label="Daily water goal, glasses"

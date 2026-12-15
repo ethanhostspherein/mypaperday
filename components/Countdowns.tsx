@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { X } from 'lucide-react';
+import { X, CalendarClock } from 'lucide-react';
 import { usePlanner } from './PlannerProvider';
 import { PlusIcon } from './Icons';
 import { Button, Card, CardHeader, cx } from './ui';
@@ -73,7 +73,7 @@ export function Countdowns() {
 
   return (
     <Card aria-labelledby="countdowns-title">
-      <CardHeader title="Coming up" id="countdowns-title">
+      <CardHeader title="Coming up" id="countdowns-title" icon={CalendarClock}>
         {!adding && (
           <Button ref={addBtn} variant="link" className="no-underline! font-semibold text-acc-strong! hover:underline! pointer-coarse:min-h-10" onClick={() => setAdding(true)}>
             <PlusIcon width={12} height={12} />Countdown

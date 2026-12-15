@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Plus, Check as CheckMark } from 'lucide-react';
+import { Plus, Check as CheckMark, Sparkles } from 'lucide-react';
 import { Button, Card, CardHeader } from './ui';
 import { usePlanner } from './PlannerProvider';
 import { useAccount } from '@/lib/sync';
@@ -101,7 +101,7 @@ export function CoachCard({ day }: { day: string }) {
 
   return (
     <Card aria-labelledby="coach-title">
-      <CardHeader title="Your coach" id="coach-title" meta={signedIn ? `${status.left} of ${status.limit} left today` : undefined} />
+      <CardHeader title="Your coach" id="coach-title" icon={Sparkles} meta={signedIn ? `${status.left} of ${status.limit} left today` : undefined} />
       {!signedIn ? (
         <p className="m-0 text-[13px] leading-snug text-mute text-pretty">
           Plan your day, lighten a heavy one or look back on your week with a coach that reads your planner. Sign in from Settings (top right) to start; it’s free, {status.limit} questions a day.
