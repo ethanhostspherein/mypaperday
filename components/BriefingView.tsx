@@ -18,8 +18,8 @@ import { PaperClip } from './PaperClip';
 import { CarryOver, CheckInCard, DayProgress, RoutinesCard, WaterCard } from './TodayHub';
 import { MedsCard } from './Meds';
 import { MoveCard, ReadingCard, SleepCard } from './BodyCards';
-import { ChallengesCard } from './Challenges';
-import { DaysWithoutCard, HabitOfWeekCard, StarCard } from './ExtraCards';
+import { HabitOfWeekCard } from './ExtraCards';
+import { Masonry } from './Masonry';
 import { useForecast, useHolidays } from '@/lib/daily';
 import { useMonthPhotos } from '@/lib/monthPhoto';
 import { DOW, MONTHS, WEEKDAYS, dowIndex, parseKey, startOfWeek, dateKey, addDays } from '@/lib/dates';
@@ -43,26 +43,21 @@ export function BriefingView() {
       <motion.div variants={rise}><Hero day={today} /></motion.div>
       <motion.div variants={rise}><DayProgress day={today} /></motion.div>
       <CarryOver day={today} />
-      <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_330px] items-start gap-5 max-[1180px]:grid-cols-[minmax(0,1fr)_330px] max-[760px]:grid-cols-[minmax(0,1fr)]">
-        <motion.div variants={rise} className="grid gap-5"><TodayPlan day={today} /><CheckInCard day={today} /></motion.div>
-        <motion.div variants={rise} className="grid gap-5"><RoutinesCard day={today} /><WaterCard day={today} /><CoachCard day={today} /></motion.div>
-        <motion.aside variants={rise} aria-label="More for today" className="grid items-start gap-5 max-[1180px]:col-span-full max-[1180px]:grid-cols-2 max-[760px]:grid-cols-1">
-          <MedsCard day={today} />
-          <Countdowns />
-          <FocusMini />
-        </motion.aside>
-      </div>
-      <motion.section variants={rise} aria-label="Your body" className="grid grid-cols-3 items-start gap-5 max-[1180px]:grid-cols-2 max-[760px]:grid-cols-1">
-        <SleepCard day={today} />
-        <MoveCard day={today} />
-        <ReadingCard day={today} />
-      </motion.section>
-      <motion.section variants={rise} aria-label="Little habits" className="grid grid-cols-3 items-start gap-5 max-[1180px]:grid-cols-2 max-[760px]:grid-cols-1">
-        <HabitOfWeekCard day={today} />
-        <DaysWithoutCard day={today} />
-        <StarCard day={today} />
-      </motion.section>
-      <motion.div variants={rise}><ChallengesCard /></motion.div>
+      {/* the day's cards, packed into columns so there are no holes; long-term trackers live on Journal */}
+      <Masonry>
+        <motion.div key="plan" variants={rise}><TodayPlan day={today} /></motion.div>
+        <motion.div key="routines" variants={rise}><RoutinesCard day={today} /></motion.div>
+        <motion.div key="meds" variants={rise}><MedsCard day={today} /></motion.div>
+        <motion.div key="checkin" variants={rise}><CheckInCard day={today} /></motion.div>
+        <motion.div key="water" variants={rise}><WaterCard day={today} /></motion.div>
+        <motion.div key="sleep" variants={rise}><SleepCard day={today} /></motion.div>
+        <motion.div key="move" variants={rise}><MoveCard day={today} /></motion.div>
+        <motion.div key="reading" variants={rise}><ReadingCard day={today} /></motion.div>
+        <motion.div key="habit" variants={rise}><HabitOfWeekCard day={today} /></motion.div>
+        <motion.div key="countdowns" variants={rise}><Countdowns /></motion.div>
+        <motion.div key="focus" variants={rise}><FocusMini /></motion.div>
+        <motion.div key="coach" variants={rise}><CoachCard day={today} /></motion.div>
+      </Masonry>
       <motion.div variants={rise}><MorningPaper day={today} /></motion.div>
     </motion.div>
   );

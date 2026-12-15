@@ -12,6 +12,8 @@ import { InkStamp, StampsCard, useStamps } from './Stamps';
 import { YearPixels } from './YearPixels';
 import { CycleCard } from './CycleCard';
 import { LifeWheel } from './LifeWheel';
+import { ChallengesCard } from './Challenges';
+import { DaysWithoutCard, StarCard } from './ExtraCards';
 import { MAX_STICKERS, addSticker, moveSticker, removeSticker, setPage, usePages, useStickers, type Placed } from '@/lib/journal';
 import { MOODS, useCheckins, useWater } from '@/lib/wellbeing';
 import { useJournal } from '@/lib/tracking';
@@ -62,10 +64,13 @@ export function JournalView() {
         <div className="grid gap-6">
           <NotebookPage key={shown} day={shown} date={d} pageRef={page} />
           <StickerSheet day={shown} />
+          <ChallengesCard />
           <LifeWheel />
         </div>
         <div className="grid gap-5">
+          <StarCard day={today} />
           <YearPixels />
+          <DaysWithoutCard day={today} />
           <StampsCard />
           <CycleCard />
         </div>
