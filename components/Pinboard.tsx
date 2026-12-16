@@ -3,8 +3,9 @@
 import { AnimatePresence, animate, motion, useReducedMotion } from 'motion/react';
 import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { usePlanner, type Note } from './PlannerProvider';
-import { GridIcon, PlusIcon, SortIcon } from './Icons';
-import { Button, PageHeader, Seg, cx } from './ui';
+import { GridIcon, SortIcon } from './Icons';
+import { Button, Seg, cx } from './ui';
+import { PageHeader } from './PageHeader';
 import { addDays, dateKey, parseKey, startOfWeek } from '@/lib/dates';
 import { ease, t } from '@/lib/motion';
 import { PinTimeline } from './PinTimeline';
@@ -12,16 +13,16 @@ import { PinNote, type NoteHandle } from './PinNote';
 
 const VIEWS = ['Board', 'Grouped', 'Timeline'] as const;
 type View = (typeof VIEWS)[number];
-const FILTERS = ['All', 'Open', 'Done', 'Undated'] as const;
+const FILTERS = ['All', 'Open', 'Done', 'No date'] as const;
 type Filter = (typeof FILTERS)[number];
 type Spot = { x: number; y: number };
 type Label = { key: string; text: string; x: number; count: number };
 
 const EMPTY: Record<Filter, string> = {
-  All: 'The desk is clear. Tape a note here with Jot a note.',
+  All: 'No notes yet. Jot one down and it lands here.',
   Open: 'Everything’s done. Nice.',
   Done: 'Nothing finished yet.',
-  Undated: 'Every note has a date.',
+  'No date': 'Every note has a date.',
 };
 
 /** Piles by when they're due. Each pile is a column; notes overlap like a real stack. */
@@ -70,7 +71,7 @@ function useFlow() {
 }
 
 export function Pinboard() {
-  const { ready, notes, fresh, updateNote, placeNotes, openEditor, newNote, today } = usePlanner();
+  const { ready, notes, fresh, updateNote, placeNotes, openEditor, today, newNote } = usePlanner();
   const [filter, setFilter] = useState<Filter>('All');
   const [view, setView] = useState<View>('Board');
   const [sortByDate, setSortByDate] = useState(false);
@@ -127,7 +128,7 @@ export function Pinboard() {
 
   if (!ready) return <div className="min-h-[70vh]" />;
 
-  const shown = notes.filter(n => n.text).filter(n => filter === 'All' || (filter === 'Open' && !n.done) || (filter === 'Done' && n.done) || (filter === 'Undated' && !n.date));
+  const shown = notes.filter(n => n.text).filter(n => filter === 'All' || (filter === 'Open' && !n.done) || (filter === 'Done' && n.done) || (filter === 'No date' && !n.date));
   const byDate = (list: Note[]) => [...list].sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
   const layout = view === 'Grouped' ? grouped(shown, today) : null;
   const ordered = view === 'Timeline' ? [] : layout ? layout.order : sortByDate ? byDate(shown) : shown;
@@ -143,18 +144,18 @@ export function Pinboard() {
   return (
     <div>
       {/* one row on desktop; on phones each control group gets its own full-width row */}
-      <PageHeader title="Desk" count={shown.length}>
+      <PageHeader title="Notes" count={shown.length} tip="notes">
         <Seg id="pin-filter" label="Filter notes" options={FILTERS} value={filter} className="whitespace-nowrap max-[700px]:w-full" onChange={f => { if (f === filter) return; snapshot(); setFilter(f); }} />
         <Seg id="pin-layout" label="Layout" options={VIEWS} value={view} className="whitespace-nowrap max-[700px]:w-full" onChange={v => { if (v === view) return; snapshot(); setView(v); }} />
-        <div className="flex items-center gap-2 whitespace-nowrap max-[700px]:w-full">
-          {free && <Button onClick={() => tidy(ordered)}><GridIcon />Tidy up</Button>}
-          {free && (
+        {/* no second “Jot a note” here: the one in the page header already adds a note */}
+        {free && (
+          <div className="flex items-center gap-2 whitespace-nowrap max-[700px]:w-full">
+            <Button onClick={() => tidy(ordered)}><GridIcon />Tidy up</Button>
             <Button active={sortByDate} aria-pressed={sortByDate} onClick={() => { if (!sortByDate) tidy(byDate(shown), 'Sorted by date'); setSortByDate(s => !s); }}>
               <SortIcon />By date
             </Button>
-          )}
-          <Button variant="primary" className="ml-auto" onClick={() => newNote('')}><PlusIcon width={16} height={16} />Jot a note</Button>
-        </div>
+          </div>
+        )}
       </PageHeader>
 
       <div
@@ -209,15 +210,16 @@ export function Pinboard() {
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0, transition: { ...t.base, delay: 0.1 } }}
               exit={{ opacity: 0, transition: t.exit }}
-              className="absolute inset-0 m-0 grid place-items-center p-5 text-center font-hand text-[28px] font-bold text-[#3e372e] max-[700px]:static max-[700px]:col-span-full"
+              className="absolute inset-0 m-0 grid place-content-center justify-items-center gap-4 p-5 text-center font-hand text-[28px] font-bold text-[#3e372e] max-[700px]:static max-[700px]:col-span-full"
             >
               {EMPTY[filter]}
+              {filter === 'All' && <Button variant="primary" className="min-h-11 font-sans text-[16px]" onClick={() => newNote()}>Jot a note</Button>}
             </motion.p>
           )}
         </AnimatePresence>
       </div>
       <p className="mx-0.5 mb-0 mt-3 text-xs text-mute">
-        {view === 'Board' ? 'Drag notes anywhere on the desk, or focus one and use the arrow keys. Notes with a date also show on the calendar and in the diary.'
+        {view === 'Board' ? 'Drag notes anywhere on the board, or focus one and use the arrow keys. Notes with a date also show in Week and Month.'
           : view === 'Grouped' ? 'Piled by when they’re due. Tap a note to edit it; switch to Board to move notes by hand.'
           : 'Scroll sideways through time. Repeating notes show as small chips on each day they fall.'}
       </p>

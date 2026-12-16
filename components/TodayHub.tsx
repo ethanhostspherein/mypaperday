@@ -3,12 +3,14 @@
 import { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useT } from '@/lib/i18n';
+import { usePrefs } from '@/lib/prefs';
+import { CARRY_ASIDE } from '@/lib/today';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Minus, Plus, X, Smile, ListChecks, GlassWater } from 'lucide-react';
 import Link from 'next/link';
 import { usePlanner } from './PlannerProvider';
 import { MOOD_INK } from './YearPixels';
-import { Button, Card, CardHeader, Check, Seg, cx, progressStatus } from './ui';
+import { Button, Card, CardHeader, Check, Seg, cx } from './ui';
 import { addDays, dateKey, parseKey } from '@/lib/dates';
 import { ease, t } from '@/lib/motion';
 import {
@@ -23,23 +25,28 @@ const tomorrow = (day: string) => dateKey(addDays(parseKey(day), 1));
 
 /* ---------- how far through the day ---------- */
 
-/** A thin bar: how much of the waking day (6:00–22:00) has gone, and how many notes are done. */
+/**
+ * A quiet line under the hero: how many of today's notes are done, as a pencil line filling in.
+ * Only there when something is planned today; nothing on screen when there's nothing to count.
+ */
 export function DayProgress({ day }: { day: string }) {
   const { notesOn } = usePlanner();
-  const [now, setNow] = useState<Date | null>(null);
-  useEffect(() => { setNow(new Date()); const i = setInterval(() => setNow(new Date()), 60_000); return () => clearInterval(i); }, []);
+  const { lang } = usePrefs();
   const list = notesOn(day);
+  // nothing to count, or only the sample notes that show how things work
+  if (!list.length || list.every(n => n.sample)) return null;
   const done = list.filter(n => n.done).length;
-  const mins = now ? now.getHours() * 60 + now.getMinutes() : 0;
-  const pct = Math.round(Math.min(1, Math.max(0, (mins - 360) / 960)) * 100);
+  const f = done / list.length;
+  const words = lang === 'hi'
+    ? (done === list.length ? 'आज के सारे काम हो गए' : `आज ${list.length} में से ${done} काम हो गए`)
+    : (done === list.length ? 'Everything on today’s plan is done' : `${done} of ${list.length} things done today`);
   return (
-    <div className="grid gap-1.5" aria-label={`The day is ${pct}% gone. ${done} of ${list.length} notes done.`}>
-      <div className="flex justify-between text-[12px] font-semibold text-mute tabular-nums">
-        <span>Your day is {now ? pct : '–'}% gone</span>
-        <span>{list.length ? `${done} of ${list.length} done` : 'Nothing planned'}</span>
-      </div>
-      <div className="h-1.5 overflow-hidden rounded-full bg-soft" aria-hidden="true">
-        <motion.div className="h-full rounded-full bg-gold" initial={{ width: 0 }} animate={{ width: `${pct}%` }} transition={{ duration: 0.8, ease: ease.out }} />
+    <div className="grid gap-1.5 px-1" role="status" aria-live="polite">
+      <p className="m-0 text-[14px] text-mute tabular-nums">{words}</p>
+      {/* a pencil line drawn along a faint printed rule */}
+      <div className="relative h-[3px] rounded-full bg-[color-mix(in_srgb,var(--line)_80%,transparent)]" aria-hidden="true">
+        <motion.div className="absolute inset-y-0 left-0 rounded-full bg-[color-mix(in_srgb,var(--hand-ink)_55%,transparent)]"
+          initial={{ width: 0 }} animate={{ width: `${Math.round(f * 100)}%` }} transition={{ duration: 0.8, ease: ease.out }} />
       </div>
     </div>
   );
@@ -50,21 +57,30 @@ export function DayProgress({ day }: { day: string }) {
 /** Yesterday's unfinished one-off notes, with one press to carry them over. */
 export function CarryOver({ day }: { day: string }) {
   const { notes, updateNote, showToast } = usePlanner();
+  const aside = CARRY_ASIDE.use();
+  const { lang } = usePrefs();
+  const tr = useT();
   const prev = yesterday(day);
-  const left = notes.filter(n => n.date === prev && !n.done && !n.repeat && n.text.trim());
-  if (!left.length) return null;
+  // real notes only: the sample notes never nag
+  const left = notes.filter(n => n.date === prev && !n.done && !n.repeat && !n.sample && n.text.trim());
+  if (!left.length || aside === day) return null;
   const move = () => {
     left.forEach(n => updateNote(n.id, { date: day, sample: n.sample }));
-    showToast(`${left.length} ${left.length === 1 ? 'note' : 'notes'} moved to today`);
+    showToast(lang === 'hi' ? `${left.length} काम आज में लाए गए` : `${left.length} ${left.length === 1 ? 'note' : 'notes'} moved to today`);
   };
+  const head = lang === 'hi' ? `कल के ${left.length} काम बाक़ी हैं:` : `${left.length} ${left.length === 1 ? 'thing' : 'things'} left from yesterday:`;
   return (
     <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} transition={t.base}
-      className="flex flex-wrap items-center gap-3 rounded-2xl bg-[color-mix(in_srgb,var(--gold)_22%,var(--panel))] px-4 py-3 ring-1 ring-[color-mix(in_srgb,var(--gold)_40%,transparent)]">
-      <p className="m-0 min-w-0 flex-1 text-[14px]">
-        <b className="font-semibold">{left.length} {left.length === 1 ? 'thing' : 'things'} left from yesterday:</b>{' '}
-        <span className="text-mute">{left.slice(0, 3).map(n => n.text).join(', ')}{left.length > 3 ? '…' : ''}</span>
+      // a small slip of paper tucked in at the top of the page
+      className="paper-grain flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl bg-panel px-4 py-2.5 shadow-[0_1px_2px_#00000012,0_4px_10px_-8px_#0000004d] ring-1 ring-line/70">
+      <p className="m-0 min-w-0 flex-1 text-[14px] text-mute">
+        <span className="font-semibold text-ink">{head}</span>{' '}
+        {left.slice(0, 3).map(n => n.text).join(', ')}{left.length > 3 ? '…' : ''}
       </p>
-      <Button variant="primary" onClick={move}>Move to today</Button>
+      <div className="flex gap-2">
+        <Button variant="ghost" className="min-h-11" onClick={move}>{tr('Move to today')}</Button>
+        <Button variant="link" className="min-h-11 text-[14px]" onClick={() => CARRY_ASIDE.set(day)}>{tr('Not now')}</Button>
+      </div>
     </motion.div>
   );
 }
@@ -82,7 +98,6 @@ export function CheckInCard({ day }: { day: string }) {
   const open = list.filter(n => !n.done);
   const advice = dayAdvice(c, open.length);
   const pri = priorityOn(day);
-  const sleep = c?.sleep ?? 7;
 
   // the last few open, one-off, non-priority notes are the ones to move
   const lighten = () => {
@@ -94,17 +109,11 @@ export function CheckInCard({ day }: { day: string }) {
   return (
     <Card aria-labelledby="checkin-title">
       <CardHeader title="How’s today?" id="checkin-title" icon={Smile} meta={c?.sleep != null ? `Slept ${c.sleep} h` : undefined} />
+      {/* Sleep is logged on the Sleep card; the stored `sleep` field is untouched, just not asked here. */}
       <div className="grid gap-4">
         <div className="flex flex-wrap items-center gap-3">
-          <span className="w-16 text-[13px] font-semibold text-mute">Sleep</span>
-          <div className="flex items-center gap-1 rounded-full bg-soft p-1">
-            <Button variant="icon-sm" aria-label="Less sleep" onClick={() => setCheckin(day, { sleep: Math.max(0, sleep - 0.5) })} className="rounded-full border-0 bg-transparent"><Minus size={14} /></Button>
-            <span className="min-w-14 text-center text-[15px] font-semibold tabular-nums" aria-live="polite">{c?.sleep != null ? `${c.sleep} h` : '– h'}</span>
-            <Button variant="icon-sm" aria-label="More sleep" onClick={() => setCheckin(day, { sleep: Math.min(14, (c?.sleep == null ? 6.5 : sleep) + 0.5) })} className="rounded-full border-0 bg-transparent"><Plus size={14} /></Button>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
           <span className="w-16 text-[13px] font-semibold text-mute">Energy</span>
+          {/* plain English words on purpose: the word list has “Low” as a mood (sad), which is wrong for energy */}
           <Seg id="energy" label="Energy" options={ENERGY} value={c?.energy ?? ('' as Energy)} onChange={v => setCheckin(day, { energy: v })} render={v => ENERGY_LABEL[v]} className="min-w-[220px] flex-1" />
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -168,7 +177,7 @@ export function RoutinesCard({ day }: { day: string }) {
 
   return (
     <Card aria-labelledby="routine-title">
-      <CardHeader title="Routines" id="routine-title" icon={ListChecks} status={items.length ? progressStatus(count / items.length, ['All done', 'Getting there', 'Not yet']) : null} meta={items.length ? `${count}/${items.length}` : undefined} />
+      <CardHeader title="Routines" id="routine-title" icon={ListChecks} meta={items.length ? `${count} of ${items.length} done` : undefined} />
       <Seg id="routine-kind" label="Which routine" options={['morning', 'evening'] as const} value={kind} onChange={setKind} render={v => tr(v === 'morning' ? 'Morning' : 'Evening')} className="mb-3" />
       <ul className="m-0 grid list-none p-0">
         <AnimatePresence initial={false}>
@@ -206,13 +215,14 @@ export function WaterCard({ day }: { day: string }) {
   const w = useWater();
   const n = w.glasses[day] ?? 0;
   const f = Math.min(1, n / w.goal);
+  const tr = useT();
   return (
     <Card aria-labelledby="water-title">
-      <CardHeader title="Water" id="water-title" icon={GlassWater} status={progressStatus(n / w.goal)} meta={`${n} of ${w.goal} glasses`}>
+      <CardHeader title={tr('Water')} id="water-title" icon={GlassWater} meta={tr('{n} of {goal} glasses').replace('{n}', String(n)).replace('{goal}', String(w.goal))}>
         <label className="flex items-center gap-1 text-[12px] text-mute">
-          Goal
-          <select value={w.goal} onChange={e => setWaterGoal(Number(e.target.value))} aria-label="Daily water goal, glasses"
-            className="min-h-8 rounded-lg border border-line bg-panel px-1 text-[12px] text-ink">
+          {tr('Goal')}
+          <select value={w.goal} onChange={e => setWaterGoal(Number(e.target.value))} aria-label={tr('Daily water goal, glasses')}
+            className="min-h-8 rounded-lg border border-line bg-panel px-1 text-[12px] text-ink pointer-coarse:min-h-11 pointer-coarse:px-2 pointer-coarse:text-[14px]">
             {[4, 5, 6, 7, 8, 9, 10, 12].map(g => <option key={g} value={g}>{g}</option>)}
           </select>
         </label>
@@ -220,19 +230,20 @@ export function WaterCard({ day }: { day: string }) {
       <div className="flex items-center gap-5">
         <div className="h-[120px] w-[96px] flex-none" aria-hidden="true"><WaterGlass3D level={f} /></div>
         <div className="grid flex-1 gap-3">
-          <div className="flex flex-wrap gap-1.5" aria-hidden="true">
+          {/* one row whatever the goal: the marks share the width (up to 20px each) instead of wrapping 7 + 1 on a phone */}
+          <div className="flex gap-1" aria-hidden="true">
             {Array.from({ length: w.goal }, (_, i) => (
-              <span key={i} className={cx('h-3 w-5 rounded-[3px] transition-colors duration-300', i < n ? 'bg-[#7cb9c4]' : 'bg-soft ring-1 ring-line')} />
+              <span key={i} className={cx('h-3 max-w-5 min-w-0 flex-1 rounded-[3px] transition-colors duration-300', i < n ? 'bg-[#7cb9c4]' : 'bg-soft ring-1 ring-line')} />
             ))}
           </div>
-          <div className="flex gap-2">
-            <Button variant="primary" onClick={() => addWater(day, 1)}><Plus size={15} />A glass</Button>
-            <Button variant="ghost" onClick={() => addWater(day, 2)} title="A 500 ml bottle counts as two glasses">Bottle</Button>
-            <Button variant="ghost" aria-label="Remove a glass" disabled={!n} onClick={() => addWater(day, -1)}><Minus size={15} /></Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="primary" onClick={() => addWater(day, 1)}><Plus size={15} />{tr('A glass')}</Button>
+            <Button variant="ghost" onClick={() => addWater(day, 2)} title={tr('A 500 ml bottle counts as two glasses')}>{tr('Bottle (2 glasses)')}</Button>
+            <Button variant="ghost" aria-label={tr('Remove a glass')} disabled={!n} onClick={() => addWater(day, -1)}><Minus size={15} /></Button>
           </div>
         </div>
       </div>
-      {n >= w.goal && <p className="m-0 mt-3 font-hand text-[18px] text-acc-strong">Goal reached. Nicely done.</p>}
+      {n >= w.goal && <p className="m-0 mt-3 font-hand text-[18px] text-acc-strong">{tr('Goal reached. Nicely done.')}</p>}
     </Card>
   );
 }

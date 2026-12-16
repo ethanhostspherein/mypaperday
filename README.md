@@ -107,7 +107,13 @@ Type check, and run the quick-add parser tests:
 ```bash
 npx tsc --noEmit
 npx tsx lib/parse.test.ts
+npx tsx lib/sync.test.ts
+npx tsx --conditions=react-server lib/server/appTokens.test.ts   # phone-app sign-in
 ```
+
+The phone app (`../mypaperday_app`) signs in with `POST /api/auth/token` (same accounts, password rules
+and recovery codes as the website) and then sends `Authorization: Bearer <token>` to `/api/sync` and the
+other account routes. `DELETE /api/auth/token` signs that phone out; a password reset ends every phone's sign-in.
 
 ## Project structure
 

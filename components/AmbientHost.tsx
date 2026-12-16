@@ -60,7 +60,7 @@ export function AmbientHost() {
       {show && (
         <motion.div
           initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 12 }} transition={{ duration: 0.22 }}
-          className="fixed bottom-[max(14px,env(safe-area-inset-bottom))] left-3.5 z-40 flex items-center gap-1 rounded-full bg-[#2a2620] py-1 pr-1 pl-3 text-[13px] text-[#f3ece0] shadow-[0_10px_24px_-10px_#000c,0_2px_4px_#0004] print:hidden"
+          className="fixed bottom-[calc(var(--nav-bar-space)+max(14px,env(safe-area-inset-bottom)))] left-3.5 z-40 flex items-center gap-1 rounded-full bg-[#2a2620] py-1 pr-1 pl-3 text-[13px] text-[#f3ece0] shadow-[0_10px_24px_-10px_#000c,0_2px_4px_#0004] print:hidden"
           role="region" aria-label="Background sound"
         >
           <span className="eq mr-1" aria-hidden="true"><i /><i /><i /></span>

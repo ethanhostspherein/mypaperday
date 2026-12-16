@@ -208,7 +208,7 @@ export function upcomingReminders(notes: NoteLite[], from = new Date()) {
       const done = n.repeat ? n.doneOn?.includes(k) : n.done;
       if (!on || done) continue;
       const at = new Date(`${k}T${n.time}:00`).getTime();
-      if (at > Date.now() - 60_000) out.push({ id: `${n.id}@${k}`, at, text: n.text.slice(0, 200) });
+      if (at > from.getTime() - 60_000) out.push({ id: `${n.id}@${k}`, at, text: n.text.slice(0, 200) });
     }
   }
   return out;

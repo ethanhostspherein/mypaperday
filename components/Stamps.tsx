@@ -1,9 +1,9 @@
 'use client';
 import { Stamp } from 'lucide-react';
-import { useId, useMemo } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Card, CardHeader } from './ui';
 import { usePlanner } from './PlannerProvider';
-import { useHabits, useJournal, streak } from '@/lib/tracking';
+import { useHabits, useJournal, bestRun } from '@/lib/tracking';
 import { useCheckins, useRoutines, useWater } from '@/lib/wellbeing';
 import { usePages, useStickers } from '@/lib/journal';
 
@@ -30,7 +30,7 @@ export function useStamps(): StampDef[] {
     const mine = notes.filter(n => !n.sample);
     const done = mine.filter(n => n.done).length + mine.reduce((a, n) => a + (n.doneOn?.length ?? 0), 0);
     const focusMin = sessions.reduce((a, s) => a + s.minutes, 0);
-    const best = Math.max(0, ...habits.list.map(h => streak(habits, h.id)));
+    const best = Math.max(0, ...habits.list.map(h => bestRun(habits, h.id)));
     const written = new Set([...Object.keys(journal), ...Object.keys(pages)]).size;
     const moods = Object.values(checkins).filter(c => c.mood).length;
     const checks = Object.values(checkins).filter(c => c.energy || c.sleep != null).length;
@@ -71,7 +71,11 @@ function GlyphPath({ g }: { g: Glyph }) {
   }
 }
 
-export function InkStamp({ s, size = 92, tilt = 0 }: { s: StampDef; size?: number; tilt?: number }) {
+/**
+ * `press` brings the stamp down onto the paper (a quick drop from above, 300ms ease-out) with the
+ * ink spreading out into the fibres round its rim; `delay` staggers a row of them (ms).
+ */
+export function InkStamp({ s, size = 92, tilt = 0, press, delay = 0 }: { s: StampDef; size?: number; tilt?: number; press?: boolean; delay?: number }) {
   const id = useId().replace(/:/g, '');
   const top = s.title.toUpperCase();
   if (!s.earned) {
@@ -84,7 +88,11 @@ export function InkStamp({ s, size = 92, tilt = 0 }: { s: StampDef; size?: numbe
     );
   }
   return (
-    <svg width={size} height={size} viewBox="-50 -50 100 100" aria-hidden="true" style={{ transform: `rotate(${tilt}deg)`, mixBlendMode: 'multiply' }}>
+    <svg
+      width={size} height={size} viewBox="-50 -50 100 100" aria-hidden="true"
+      className={press ? 'stamp-ink stamp-press overflow-visible' : 'stamp-ink overflow-visible'}
+      style={{ transform: `rotate(${tilt}deg)`, mixBlendMode: 'multiply', animationDelay: press ? `${delay}ms` : undefined }}
+    >
       <defs>
         {/* ink that didn't quite take: speckles knocked out, edges a little rough */}
         <filter id={`${id}ink`} x="-10%" y="-10%" width="120%" height="120%">
@@ -97,6 +105,8 @@ export function InkStamp({ s, size = 92, tilt = 0 }: { s: StampDef; size?: numbe
         <path id={`${id}arc`} d="M-33 0a33 33 0 1 1 66 0" />
         <path id={`${id}arcb`} d="M-35 0a35 35 0 1 0 70 0" />
       </defs>
+      {/* the ink bleeding a little into the paper as the stamp lands */}
+      {press && <circle className="ink-spread" r="46" fill={s.ink} opacity="0" style={{ filter: 'blur(2px)' }} />}
       <g filter={`url(#${id}ink)`} fill="none" stroke={s.ink} opacity=".86">
         <circle r="45" strokeWidth="3" />
         <circle r="40" strokeWidth="1.2" />
@@ -113,17 +123,34 @@ export function InkStamp({ s, size = 92, tilt = 0 }: { s: StampDef; size?: numbe
   );
 }
 
+let stampsShown = false;
 export function StampsCard() {
   const stamps = useStamps();
   const got = stamps.filter(s => s.earned).length;
+  // Stamps press down the first time the sheet is seen after the app opens, one after another, and
+  // again whenever one is newly earned while you watch. Otherwise they simply sit there, already inked.
+  const [pressAll] = useState(() => !stampsShown);
+  useEffect(() => { stampsShown = true; }, []);
+  const had = useRef<Set<string> | null>(null);
+  const [fresh, setFresh] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    const now = new Set(stamps.filter(s => s.earned).map(s => s.id));
+    if (had.current) {
+      const gained = [...now].filter(x => !had.current!.has(x));
+      if (gained.length) setFresh(f => new Set([...f, ...gained]));
+    }
+    had.current = now;
+  }, [stamps]);
+  let order = 0;
   return (
     <Card aria-labelledby="stamps-title">
       <CardHeader title="Stamps" id="stamps-title" icon={Stamp} meta={`${got} of ${stamps.length}`} />
       <ul className="m-0 grid list-none grid-cols-4 gap-x-1 gap-y-2 p-0 max-[400px]:grid-cols-3">
         {stamps.map((s, i) => (
           <li key={s.id} className="grid justify-items-center gap-0.5 text-center" title={s.earned ? s.title : s.hint}>
-            <InkStamp s={s} size={78} tilt={((i * 37) % 21) - 10} />
-            <span className={s.earned ? 'text-[11px] leading-tight font-semibold text-ink' : 'text-[11px] leading-tight text-mute'}>
+            <InkStamp s={s} size={78} tilt={((i * 37) % 21) - 10}
+              press={s.earned && (pressAll || fresh.has(s.id))} delay={fresh.has(s.id) ? 0 : 120 + 70 * (s.earned ? order++ : 0)} />
+            <span className={s.earned ? 'text-sm leading-tight font-semibold text-ink' : 'text-sm leading-tight text-mute'}>
               {s.earned ? s.title : s.hint.replace(/ \(.*\)$/, '')}
             </span>
             <span className="sr-only">{s.earned ? 'earned' : 'not yet'}</span>

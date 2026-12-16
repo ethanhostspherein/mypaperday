@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: 'MyPaperDay – Daily Planner',
     short_name: 'MyPaperDay',
-    description: 'Your day, kept on paper. Today page, photo desk calendar, week diary, notes desk and hourglass focus timer.',
+    description: 'Your day, kept on paper. Today, Week, Month, Money, Meals, Trips, Notes, Journal and a focus timer.',
     start_url: '/today',
     scope: '/',
     display: 'standalone',
@@ -18,9 +18,9 @@ export default function manifest(): MetadataRoute.Manifest {
     ],
     shortcuts: [
       { name: 'Month', url: '/month' },
-      { name: 'Diary', url: '/diary' },
-      { name: 'Desk', url: '/desk' },
-      { name: 'Focus timer', url: '/focus' },
+      { name: 'Week', url: '/diary' },
+      { name: 'Notes', url: '/desk' },
+      { name: 'Money', url: '/money' }, { name: 'Timer', url: '/focus' },
     ],
   };
 }

@@ -8,9 +8,36 @@ import { NOTE_BG, cx } from './ui';
 import { addDays, dateKey, parseKey, shortDate } from '@/lib/dates';
 import { parseQuick } from '@/lib/parse';
 import { occursOn } from '@/lib/repeat';
-import { ease, fade, t } from '@/lib/motion';
+import { ease, t } from '@/lib/motion';
+import { useT } from '@/lib/i18n';
+import { NavIcon, type NavIconName } from './NavIcons';
 
 export type Hit = { note: Note; day: string };
+/** a page you can jump to from search ("Go to Money"); '#settings' opens Settings */
+type Page = { label: string; href: string; icon?: NavIconName; also?: string };
+const PAGES: Page[] = [
+  { label: 'Today', href: '/today', icon: 'today' },
+  { label: 'Week', href: '/diary', icon: 'week', also: 'diary' },
+  { label: 'Month', href: '/month', icon: 'month', also: 'calendar' },
+  { label: 'Money', href: '/money', icon: 'money', also: 'spending budget bills savings' },
+  { label: 'Notes', href: '/desk', icon: 'notes', also: 'desk pinboard' },
+  { label: 'Meals', href: '/meals', icon: 'meals', also: 'food grocery groceries menu' },
+  { label: 'Trips', href: '/trips', icon: 'trips', also: 'travel packing holiday' },
+  { label: 'Journal', href: '/journal', icon: 'journal', also: 'diary mood' },
+  { label: 'Timer', href: '/focus', icon: 'timer', also: 'focus' },
+  { label: 'Tools', href: '/tools', icon: 'more', also: 'toolbox vault' },
+  { label: 'Inbox', href: '/tools/inbox', icon: 'add', also: 'sort tray jot' },
+  { label: 'Lists', href: '/tools/lists', icon: 'packing', also: 'checklist todo shopping' },
+  { label: 'Projects', href: '/tools/projects', icon: 'notes', also: 'folder milestones' },
+  { label: 'People', href: '/tools/people', icon: 'month', also: 'birthday birthdays anniversary contacts' },
+  { label: 'Wishlist', href: '/tools/wishlist', icon: 'savings', also: 'wish wishes buy' },
+  { label: 'Subscriptions', href: '/tools/subscriptions', icon: 'bills', also: 'netflix monthly' },
+  { label: 'Rewards', href: '/tools/rewards', icon: 'habits', also: 'stickers keepsakes' },
+  { label: 'Memories', href: '/tools/memories', icon: 'journal', also: 'scrapbook on this day' },
+  { label: 'Draw', href: '/tools/draw', icon: 'notes', also: 'drawing sketch doodle' },
+  { label: 'Help', href: '/help', also: 'how' },
+  { label: 'Settings', href: '#settings', icon: 'settings', also: 'language appearance night dark' },
+];
 type Group = { label: string; hits: Hit[] };
 
 const MAX = 40;
@@ -47,7 +74,8 @@ function readDate(q: string, now: Date): { keys: string[]; rest: string } | null
   const relative = /\b(today|tonight|tomorrow|tmrw|yesterday|next|this|weekend|week|mon|tue|wed|thu|fri|sat|sun)/i.test(q);
   const year = /\b\d{4}\b|\d\/\d{1,2}\/\d{2,4}\b/.test(q);
   if (!relative && !year && p.date.slice(0, 4) !== String(now.getFullYear())) keys.push(`${now.getFullYear()}${p.date.slice(4)}`);
-  return { keys, rest: p.text };
+  // a lone date ("tomorrow", "25 dec") is kept as the note's text by the parser; here it's only the date
+  return { keys, rest: p.text.trim().toLowerCase() === q.trim().toLowerCase() ? '' : p.text };
 }
 
 function search(q: string, notes: Note[], notesOn: (k: string) => Note[], today: string): Hit[] {
@@ -107,24 +135,33 @@ function snippet(details: string | undefined, q: string) {
   return (from ? '…' : '') + details.slice(from, from + 90).replace(/\s+/g, ' ').trim();
 }
 
-const panel: Variants = {
-  hidden: { opacity: 0, y: -8, scale: 0.98, transition: t.exit },
-  shown: { opacity: 1, y: 0, scale: 1, transition: { duration: 0.22, ease: ease.out } },
-};
+/** 150ms from a click or tap; none at all when opened from the keyboard (it's opened many times a day) */
+const panel = (instant: boolean): Variants => ({
+  hidden: { opacity: 0, y: -6, scale: 0.98, transition: instant ? { duration: 0 } : t.exit },
+  shown: { opacity: 1, y: 0, scale: 1, transition: instant ? { duration: 0 } : { duration: 0.15, ease: ease.out } },
+});
+const backdrop = (instant: boolean): Variants => ({
+  hidden: { opacity: 0, transition: instant ? { duration: 0 } : t.exit },
+  shown: { opacity: 1, transition: instant ? { duration: 0 } : { duration: 0.15, ease: ease.out } },
+});
 
 /**
  * Find a note quickly: a command palette over everything. Opens with Ctrl/⌘ K, “/” or the
- * search button. Centred on desktop, a sheet from the top on phones.
+ * search button. Centred on desktop, a sheet from the top on phones. Typing a page's name
+ * (Money, Meals, पैसा…) also offers “Go to” that page first.
  */
-export function SearchPalette({ open, onClose, onPick }: { open: boolean; onClose: () => void; onPick: (h: Hit) => void }) {
+export function SearchPalette({ open, instant = false, onClose, onPick, onGo }: {
+  open: boolean; instant?: boolean; onClose: () => void; onPick: (h: Hit) => void; onGo: (href: string) => void;
+}) {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   if (!mounted) return null;
-  return createPortal(<AnimatePresence>{open && <Palette key="palette" onClose={onClose} onPick={onPick} />}</AnimatePresence>, document.body);
+  return createPortal(<AnimatePresence>{open && <Palette key="palette" instant={instant} onClose={onClose} onPick={onPick} onGo={onGo} />}</AnimatePresence>, document.body);
 }
 
-function Palette({ onClose, onPick }: { onClose: () => void; onPick: (h: Hit) => void }) {
+function Palette({ instant, onClose, onPick, onGo }: { instant: boolean; onClose: () => void; onPick: (h: Hit) => void; onGo: (href: string) => void }) {
   const { notes, notesOn, today } = usePlanner();
+  const tr = useT();
   const [q, setQ] = useState('');
   const [active, setActive] = useState(0);
   const box = useRef<HTMLDivElement>(null);
@@ -142,17 +179,28 @@ function Palette({ onClose, onPick }: { onClose: () => void; onPick: (h: Hit) =>
     }
     return group(soon, today);
   }, [query, notes, notesOn, today]);
-  const flat = groups.flatMap(g => g.hits);
+  // pages whose name (in English or the chosen language) starts a word typed
+  const pages = useMemo(() => {
+    const ws = words(query);
+    if (!ws.length) return [];
+    return PAGES.filter(p => {
+      const names = `${p.label} ${tr(p.label)} ${p.also ?? ''}`.toLowerCase().split(/\s+/);
+      return ws.every(w => names.some(n => n.startsWith(w)));
+    }).slice(0, 3);
+  }, [query, tr]);
+  const notesFlat = groups.flatMap(g => g.hits);
+  const total = pages.length + notesFlat.length;
   const optId = (i: number) => `${uid}-hit-${i}`;
+  const choose = (i: number) => { if (i < pages.length) onGo(pages[i].href); else if (notesFlat[i - pages.length]) onPick(notesFlat[i - pages.length]); };
 
   useEffect(() => { setActive(0); }, [query]);
   useEffect(() => { document.getElementById(optId(active))?.scrollIntoView({ block: 'nearest' }); }); // eslint-disable-line react-hooks/exhaustive-deps
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose(); return; }
-    if (e.key === 'ArrowDown' && flat.length) { e.preventDefault(); setActive(a => (a + 1) % flat.length); return; }
-    if (e.key === 'ArrowUp' && flat.length) { e.preventDefault(); setActive(a => (a - 1 + flat.length) % flat.length); return; }
-    if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); if (flat[active]) onPick(flat[active]); return; }
+    if (e.key === 'ArrowDown' && total) { e.preventDefault(); setActive(a => (a + 1) % total); return; }
+    if (e.key === 'ArrowUp' && total) { e.preventDefault(); setActive(a => (a - 1 + total) % total); return; }
+    if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); choose(active); return; }
     // keep Tab inside the palette
     if (e.key === 'Tab' && box.current) {
       const f = [...box.current.querySelectorAll<HTMLElement>('input, button:not([disabled])')];
@@ -162,16 +210,16 @@ function Palette({ onClose, onPick }: { onClose: () => void; onPick: (h: Hit) =>
     }
   };
 
-  let n = -1;
+  let n = pages.length - 1;
   return (
     <div className={cx('fixed inset-0 z-[65] flex items-start justify-center px-4 pt-[12vh] max-[640px]:p-0 print:hidden', !present && 'pointer-events-none')} onKeyDown={onKeyDown}>
-      <motion.div variants={fade} initial="hidden" animate="shown" exit="hidden" className="absolute inset-0 bg-[#0008]" onMouseDown={onClose} aria-hidden="true" />
+      <motion.div variants={backdrop(instant)} initial="hidden" animate="shown" exit="hidden" className="absolute inset-0 bg-[#0008]" onMouseDown={onClose} aria-hidden="true" />
       <motion.div
         ref={box}
         role="dialog"
         aria-modal="true"
-        aria-label="Search notes"
-        variants={panel}
+        aria-label={tr('Search')}
+        variants={panel(instant)}
         initial="hidden"
         animate="shown"
         exit="hidden"
@@ -183,29 +231,43 @@ function Palette({ onClose, onPick }: { onClose: () => void; onPick: (h: Hit) =>
             autoFocus
             value={q}
             onChange={e => setQ(e.target.value)}
-            placeholder="Search by title, details, project or date"
+            placeholder={tr('Notes, plans and more')}
             role="combobox"
-            aria-label="Search notes"
-            aria-expanded={flat.length > 0}
+            aria-label={tr('Search')}
+            aria-expanded={total > 0}
             aria-controls={`${uid}-list`}
             aria-autocomplete="list"
-            aria-activedescendant={flat[active] ? optId(active) : undefined}
+            aria-activedescendant={active < total ? optId(active) : undefined}
             autoComplete="off"
             spellCheck={false}
             enterKeyHint="go"
             className="min-h-14 flex-1 border-0 bg-transparent text-[17px] text-ink placeholder:text-mute focus:outline-0 focus-visible:outline-0"
           />
           <kbd className="rounded-md border border-line bg-soft px-1.5 py-px font-sans text-[11px] font-semibold text-mute max-[640px]:hidden">Esc</kbd>
-          <button type="button" onClick={onClose} className="hidden min-h-11 cursor-pointer rounded-[10px] px-2 text-sm font-medium text-acc-strong max-[640px]:block">Cancel</button>
+          <button type="button" onClick={onClose} className="hidden min-h-11 cursor-pointer rounded-[10px] px-2 text-sm font-medium text-acc-strong max-[640px]:block">{tr('Cancel')}</button>
         </div>
 
         <div className="overflow-y-auto overscroll-contain p-2">
-          {flat.length > 0 ? (
-            <div id={`${uid}-list`} role="listbox" aria-label="Matching notes">
+          {total > 0 ? (
+            <div id={`${uid}-list`} role="listbox" aria-label={tr('Search results')}>
+              {pages.length > 0 && (
+                <div role="group" aria-labelledby={`${uid}-pages`} className="mb-1">
+                  <div id={`${uid}-pages`} role="presentation" className="px-3 pt-3 pb-1 text-xs font-semibold uppercase tracking-wide text-mute">{tr('Pages')}</div>
+                  {pages.map((p, i) => (
+                    <div key={p.href} id={optId(i)} role="option" aria-selected={i === active}
+                      onMouseMove={() => { if (i !== active) setActive(i); }} onMouseDown={e => e.preventDefault()} onClick={() => onGo(p.href)}
+                      className={cx('relative flex min-h-11 cursor-pointer items-center gap-3 rounded-[10px] px-3 py-2', i === active && 'bg-soft')}>
+                      {p.icon ? <NavIcon name={p.icon} size={18} className="flex-none text-acc-strong" /> : <span aria-hidden="true" className="grid size-[18px] flex-none place-items-center rounded-full ring-[1.75px] ring-acc-strong text-[11px] font-bold text-acc-strong ring-inset">?</span>}
+                      <span className="min-w-0 flex-1 truncate">{tr('Go to {page}').replace('{page}', tr(p.label))}</span>
+                      <span aria-hidden="true" className="text-mute">→</span>
+                    </div>
+                  ))}
+                </div>
+              )}
               {groups.map(g => (
                 <div key={g.label} role="group" aria-labelledby={`${uid}-${g.label}`} className="mb-1 last:mb-0">
                   <div id={`${uid}-${g.label}`} role="presentation" className="px-3 pt-3 pb-1 text-xs font-semibold uppercase tracking-wide text-mute">
-                    {g.label}
+                    {tr(g.label)}
                   </div>
                   {g.hits.map(h => {
                     const i = ++n;
@@ -235,7 +297,7 @@ function Palette({ onClose, onPick }: { onClose: () => void; onPick: (h: Hit) =>
                         )}
                         <small className="flex flex-none items-center gap-1 text-xs text-mute tabular-nums">
                           {h.note.repeat && <RepeatIcon width={12} height={12} />}
-                          {h.day ? shortDate(h.day) : 'Pinboard'}{h.note.time && ` · ${h.note.time}`}
+                          {h.day ? shortDate(h.day) : tr('Pinboard')}{h.note.time && ` · ${h.note.time}`}
                         </small>
                       </div>
                     );
@@ -245,17 +307,17 @@ function Palette({ onClose, onPick }: { onClose: () => void; onPick: (h: Hit) =>
             </div>
           ) : (
             <p className="m-0 px-4 py-6 text-center text-sm text-mute text-pretty">
-              {query ? <>No notes match “{query}”.</> : 'Nothing coming up. Type to search every note.'}
+              {query ? tr('Nothing matches “{q}”.').replace('{q}', query) : tr('Nothing coming up. Type to search every note.')}
             </p>
           )}
         </div>
 
         <div className="flex items-center gap-4 border-t border-line px-5 py-3 text-xs text-mute max-[640px]:hidden">
-          <span><kbd className="font-sans font-semibold">↑</kbd> <kbd className="font-sans font-semibold">↓</kbd> to move</span>
-          <span><kbd className="font-sans font-semibold">Enter</kbd> to open</span>
-          <span className="ml-auto">Try “dec 18”, “tomorrow” or a project</span>
+          <span><kbd className="font-sans font-semibold">↑</kbd> <kbd className="font-sans font-semibold">↓</kbd> {tr('to move')}</span>
+          <span><kbd className="font-sans font-semibold">Enter</kbd> {tr('to open')}</span>
+          <span className="ml-auto">{tr('Try “dec 18”, “tomorrow”, “Money” or a project')}</span>
         </div>
-        <p className="sr-only" aria-live="polite">{query ? `${flat.length} ${flat.length === 1 ? 'note' : 'notes'} found` : ''}</p>
+        <p className="sr-only" aria-live="polite">{query ? tr(total === 1 ? '1 result' : '{n} results').replace('{n}', String(total)) : ''}</p>
       </motion.div>
     </div>
   );

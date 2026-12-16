@@ -117,8 +117,8 @@ export function LifeWheel() {
           <div className="flex flex-wrap gap-1" role="tablist" aria-label="Parts of life">
             {w.areas.map(a => (
               <button key={a.id} type="button" role="tab" aria-selected={a.id === area.id} onClick={() => setSel(a.id)}
-                className={cx('inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 text-[12px] font-semibold',
-                  a.id === area.id ? 'border-ink bg-ink text-panel' : 'border-line bg-panel text-mute hover:bg-soft')}>
+                className={cx('inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 text-sm font-semibold',
+                  a.id === area.id ? 'border-ink bg-ink text-on-ink' : 'border-line bg-panel text-mute hover:bg-soft')}>
                 <span className="size-2.5 rounded-full" style={{ background: a.color }} />{a.name}<span className="tabular-nums opacity-70">{a.score || '–'}</span>
               </button>
             ))}
@@ -134,7 +134,7 @@ export function LifeWheel() {
             <input value={area.goal} onChange={e => setAreaGoal(area.id, e.target.value)} placeholder={`One step for ${area.name.toLowerCase()} this month`}
               aria-label={`Goal for ${area.name}`}
               className="min-h-10 rounded-lg border border-dashed border-line bg-panel px-3 font-hand text-[19px] placeholder:text-mute focus:border-acc focus:outline-0" />
-            {before && <p className="m-0 text-[12px] text-mute">Dotted line: last month ({before[area.id] ?? 0}/10 for {area.name}).</p>}
+            {before && <p className="m-0 text-sm text-mute">Dotted line: last month ({before[area.id] ?? 0}/10 for {area.name}).</p>}
           </div>
         </div>
       )}

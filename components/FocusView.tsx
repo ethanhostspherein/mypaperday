@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { AnimatePresence, animate, motion, useAnimate, useMotionValue, useReducedMotion, useTransform } from 'motion/react';
-import { usePlanner } from './PlannerProvider';
+import { usePlanner, usePlannerTimer } from './PlannerProvider';
 import { CheckIcon, HourglassMark, PauseIcon, PlayIcon } from './Icons';
 import { Button, Card, Seg, cx } from './ui';
+import { PageHeader } from './PageHeader';
 import { fmtTimer } from '@/lib/dates';
 import { ease, t } from '@/lib/motion';
 import { SoundDeck } from './SoundDeck';
@@ -20,32 +21,33 @@ const RANG = { opacity: [1, 0.45, 1, 0.45, 1, 1], transition: { duration: 1.6, t
 const STILL = { opacity: 1, transition: t.quick };
 
 export function FocusView() {
-  const { ready, timer, toggleTimer, resetTimer, setTimerLength, setTimerTask, notes, today, sessions, toggleNote } = usePlanner();
+  const { ready, toggleTimer, resetTimer, setTimerLength, setTimerTask, notes, today, sessions, toggleNote } = usePlanner();
+  const timer = usePlannerTimer();
   const [big, setBig] = useState(false);
   const closeBig = useCallback(() => setBig(false), []);
   if (!ready) return <div className="min-h-[70vh]" />;
 
   const task = notes.find(n => n.id === timer.taskId);
-  const label = timer.running ? 'Pause' : timer.left > 0 && timer.left < timer.len ? 'Resume' : 'Turn it over';
+  const label = timer.running ? 'Pause' : timer.left > 0 && timer.left < timer.len ? 'Resume' : 'Start timer';
   const todayMins = sessions.filter(s => new Date(s.at).toDateString() === new Date().toDateString()).reduce((a, s) => a + s.minutes, 0);
   const rang = timer.left === 0;
 
   return (
-    <div className="grid min-h-[calc(100dvh-160px)] grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] items-center gap-7 max-[860px]:min-h-0 max-[860px]:grid-cols-[minmax(0,1fr)]">
+    <div>
+    <PageHeader title="Timer" tip="timer">
+      <Button variant="ghost" onClick={() => setBig(true)} className="min-h-11" aria-label="Full screen timer">
+        <Maximize2 size={16} aria-hidden />Full screen
+      </Button>
+    </PageHeader>
+    <div className="grid min-h-[calc(100dvh-260px)] grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] items-center gap-7 max-[860px]:min-h-0 max-[860px]:grid-cols-[minmax(0,1fr)]">
       <div className="grid justify-items-center gap-2.5">
         <Dial />
         <p className="m-0 min-h-5 text-[13px] text-mute">
-          {timer.running ? 'The sand is running. Pause to change the length.' : rang ? `Done. ${Math.round(timer.len / 60)} min logged.` : 'Pick a length, then turn it over. Drag to spin the glass.'}
+          {timer.running ? 'The sand is running. Pause to change the length.' : rang ? `Done. ${Math.round(timer.len / 60)} min logged.` : 'Pick a length, then start the timer. Drag to spin the glass.'}
         </p>
       </div>
       <div className="grid content-center gap-4">
-        <Card className="p-[26px]">
-          <div className="flex items-center justify-between gap-2">
-            <h1 className="m-0 text-xl font-bold">Focus</h1>
-            <Button variant="ghost" onClick={() => setBig(true)} className="min-h-9 px-3 text-[13px]" aria-label="Full screen focus">
-              <Maximize2 size={14} />Full screen
-            </Button>
-          </div>
+        <Card className="p-[26px]" aria-label="Timer">
           <motion.div
             aria-live="off"
             initial={false}
@@ -55,7 +57,8 @@ export function FocusView() {
               rang && 'text-acc-strong',
             )}
           >
-            {fmtTimer(timer.left)}
+            {/* once it rings, show the length that was finished, not 00:00 */}
+            {fmtTimer(rang ? timer.len : timer.left)}
           </motion.div>
           <div className="mb-[18px] grid grid-cols-6 gap-1.5 max-[420px]:grid-cols-3" role="group" aria-label="Length">
             {PRESETS.map(p => {
@@ -79,7 +82,7 @@ export function FocusView() {
             })}
           </div>
           <FocusTaskPicker />
-          <Button variant="dark" className="w-full" onClick={toggleTimer}>
+          <Button variant="dark" className="w-full text-on-ink" onClick={toggleTimer}>
             {timer.running ? <PauseIcon width={16} height={16} /> : <PlayIcon width={16} height={16} />}{label}
           </Button>
           <div className="mt-2.5 mb-1 flex flex-wrap justify-center gap-4">
@@ -121,6 +124,7 @@ export function FocusView() {
       </div>
       <FocusFullscreen open={big} onClose={closeBig} />
     </div>
+    </div>
   );
 }
 
@@ -130,12 +134,13 @@ const Hourglass3D = dynamic(() => import('./Hourglass3D'), {
 });
 
 /**
- * The 3D hourglass. Before a session the sand lies in the bottom bulb; Turn it over swings the glass
+ * The 3D hourglass. Before a session the sand lies in the bottom bulb; Start timer swings the glass
  * end over end, and the sand runs from the top bulb into the bottom one as the time goes.
  * Arrow keys (or the length buttons) set the time while it isn't running; Enter turns it over.
  */
 function Dial() {
-  const { timer, setTimerLength, toggleTimer } = usePlanner();
+  const { setTimerLength, toggleTimer } = usePlanner();
+  const timer = usePlannerTimer();
   const reduce = useReducedMotion();
   const fresh = !timer.running && timer.left === timer.len;
   const fill = fresh || timer.left === 0 ? 0 : timer.left / timer.len;
@@ -162,7 +167,7 @@ function Dial() {
     <div
       role="slider"
       tabIndex={0}
-      aria-label="Focus length in minutes. Enter turns the hourglass over."
+      aria-label="Focus length in minutes. Enter starts the timer."
       aria-valuemin={1}
       aria-valuemax={90}
       aria-valuenow={Math.round(timer.len / 60)}

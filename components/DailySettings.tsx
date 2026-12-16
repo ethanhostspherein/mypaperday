@@ -6,7 +6,7 @@ import { Seg, cx } from './ui';
 import { setPrefs, usePrefs } from '@/lib/prefs';
 import { HOLIDAY_COUNTRIES, NEWS_SECTIONS, type Country, type NewsSection, type Place } from '@/lib/sources';
 
-const HINT = 'mt-2 mb-0 text-[13px] leading-snug text-mute text-pretty';
+const HINT = 'mt-2 mb-0 text-sm leading-snug text-mute text-pretty';
 const FIELD = 'min-h-10 w-full rounded-[10px] border border-line bg-panel px-3 text-sm text-ink outline-none transition-[border-color,box-shadow] duration-150 focus:border-acc focus:shadow-[0_0_0_3px_color-mix(in_srgb,var(--acc)_20%,transparent)]';
 
 /** Settings for the daily feeds: where the weather is, what the paper prints, whose holidays show. */
@@ -36,7 +36,7 @@ export function DailySettings() {
           <input type="checkbox" checked={sky} onChange={e => setPrefs({ sky: e.target.checked })} className="size-4 cursor-pointer accent-[var(--acc-strong)]" />
           Show today’s weather on the calendar photo
         </label>
-        <p className={HINT}>Forecast from Open-Meteo, shown on the calendar, the Today card, the diary and the briefing.</p>
+        <p className={HINT}>Forecast from Open-Meteo, shown on the calendar, the Today card, the Week page and the briefing.</p>
       </PopGroup>
 
       <PopGroup legend="Morning paper">
@@ -46,8 +46,8 @@ export function DailySettings() {
             return (
               <button key={s} type="button" aria-pressed={on}
                 onClick={() => setPrefs({ news: on ? news.filter(x => x !== s) : [...news, s] })}
-                className={cx('min-h-9 cursor-pointer rounded-full border px-3 text-[13px] font-medium transition-colors duration-150',
-                  on ? 'border-ink bg-ink text-panel' : 'border-line bg-panel text-mute hover:text-ink')}>
+                className={cx('min-h-9 cursor-pointer rounded-full border px-3 text-sm font-medium transition-colors duration-150',
+                  on ? 'border-ink bg-ink text-on-ink' : 'border-line bg-panel text-mute hover:text-ink')}>
                 {NEWS_SECTIONS[s].name}
               </button>
             );

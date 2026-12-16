@@ -4,12 +4,14 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalS
 import Link from 'next/link';
 import { AnimatePresence, animate, motion, useIsPresent, useMotionValue, useReducedMotion, useTransform, type Variants } from 'motion/react';
 import { usePlanner, type Note } from './PlannerProvider';
-import { CheckIcon, ChevronLeft, ChevronRight, PencilIcon, StepsIcon } from './Icons';
+import { CheckIcon, PencilIcon, StepsIcon } from './Icons';
 import { WeekGoals } from './WeekGoals';
 import { HabitTracker } from './HabitTracker';
 import { Entry, EntryGhost, type Phase } from './WeekEntry';
 import { HolidayTag, JournalLine, WeatherBadge } from './DailyBits';
-import { Button, PageHeader, cx } from './ui';
+import { WeekTripTape } from './TripBand';
+import { Button, cx } from './ui';
+import { PageHeader } from './PageHeader';
 import { parseQuick } from '@/lib/parse';
 import { useForecast, useHolidays } from '@/lib/daily';
 import { useJournal } from '@/lib/tracking';
@@ -236,7 +238,10 @@ export function WeekDiary() {
 
   return (
     <div data-week className={cx(DIARY_VARS, PAD)}>
-      <PageHeader title={title}>
+      <PageHeader title="Week" sub={title} tip="week" stepper={{
+        label: `Week ${week}`, onPrev: () => select(dateKey(addDays(start, -7))), onNext: () => select(dateKey(addDays(start, 7))),
+        prevLabel: 'Previous week', nextLabel: 'Next week', onToday: thisWeek ? undefined : () => select(today),
+      }}>
         <div className="flex flex-wrap items-center gap-2 max-[601px]:w-full">
           <Button variant="ghost" active={hideDone} aria-pressed={hideDone} onClick={() => setHideDone(h => !h)} className="whitespace-nowrap">
             <CheckIcon width={14} height={14} className="text-ring" />{hideDone ? 'Showing open only' : 'Hide done'}
@@ -246,11 +251,6 @@ export function WeekDiary() {
             <input type="date" value={selected} onChange={e => { if (e.target.value) select(e.target.value); }}
               className="min-h-10 rounded-[10px] border border-line bg-panel px-3 text-sm text-ink tabular-nums hover:bg-soft" />
           </label>
-          <div className="flex gap-0.5 rounded-[11px] bg-soft p-[3px] max-[601px]:ml-auto">
-            <SegBtn aria-label="Previous week" onClick={() => select(dateKey(addDays(start, -7)))}><ChevronLeft /></SegBtn>
-            <SegBtn on={thisWeek} aria-pressed={thisWeek} onClick={() => select(today)} className="whitespace-nowrap">This week</SegBtn>
-            <SegBtn aria-label="Next week" onClick={() => select(dateKey(addDays(start, 7)))}><ChevronRight /></SegBtn>
-          </div>
           <Link href={`/review?w=${weekKey}`} aria-label={`Review week ${week}`}
             className="inline-flex min-h-10 items-center justify-center gap-[7px] rounded-[10px] border border-line bg-panel px-3.5 text-sm font-medium whitespace-nowrap text-ink no-underline transition-[transform,background-color] duration-150 ease-out hover:bg-soft active:scale-[.96] active:duration-[60ms] motion-reduce:active:scale-100">
             <StepsIcon width={14} height={14} className="text-ring" />Review week
@@ -335,19 +335,6 @@ export function WeekDiary() {
       {/* no exit: on drop the ghost hands its layoutId straight to the entry, which travels from here */}
       {drag?.phase === 'active' && <EntryGhost key={drag.n.id} n={drag.n} width={drag.width} gx={gx} gy={gy} vars={cx(DIARY_VARS, PAD)} />}
     </div>
-  );
-}
-
-function SegBtn({ on, className, ...p }: React.ButtonHTMLAttributes<HTMLButtonElement> & { on?: boolean }) {
-  return (
-    <button
-      {...p}
-      className={cx(
-        'grid min-h-[38px] min-w-[38px] cursor-pointer place-items-center rounded-lg border-0 px-3 text-sm font-medium transition-[background-color,color,transform,box-shadow] duration-150 active:scale-[.96] active:duration-[60ms] motion-reduce:active:scale-100',
-        on ? 'bg-panel text-ink shadow-[0_1px_3px_#0000001f]' : 'bg-transparent text-mute hover:text-ink',
-        className,
-      )}
-    />
   );
 }
 
@@ -529,6 +516,11 @@ function DayRow({ d, list: all, days, hideDone, focus, weather, holidays, compac
   // so it sits on the next rule; the leftover sliver stays blank under it. (A relative offset
   // never changes the box's size, so measuring it can't feed back into the layout.)
   const [gap, setGap] = useState(0);
+  // How far the journal line is actually lifted. A day that scrolls has its spacer to clear it;
+  // a day that doesn't only has the blank space under its last line, so it never lifts further
+  // than that (otherwise “One line about the day” would sit on top of “+ write here”).
+  const [lift, setLift] = useState(0);
+  const addForm = useRef<HTMLFormElement>(null);
 
   // The one-line journal: days up to today. A half box on two pages is short, so an empty line
   // there folds away to a pencil mark in the heading until it's asked for (or has words).
@@ -546,8 +538,13 @@ function DayRow({ d, list: all, days, hideDone, focus, weather, holidays, compac
     const el = body.current;
     if (!el) return;
     const pad = spacer.current?.offsetHeight ?? 0;
-    setScrolls(el.scrollHeight - pad > el.clientHeight + 1);
-    setGap(showJournal && !tucked ? el.clientHeight % 30 : 0);
+    const over = el.scrollHeight - pad > el.clientHeight + 1;
+    const g = showJournal && !tucked ? el.clientHeight % 30 : 0;
+    setScrolls(over);
+    setGap(g);
+    const f = addForm.current;
+    const free = f ? el.clientHeight - (f.offsetTop + f.offsetHeight) : 0;
+    setLift(over ? g : Math.max(0, Math.min(g, free)));
   });
   const [, bump] = useState(0);
   useEffect(() => {
@@ -597,11 +594,13 @@ function DayRow({ d, list: all, days, hideDone, focus, weather, holidays, compac
             </svg>
           )}
         </span></span>
-        <small className={cx('text-[11px] font-semibold tracking-[0.16em] uppercase', isToday ? 'text-acc-strong' : 'text-[var(--print)]')}>{wd}</small>
+        <small className={cx('text-[12.5px] font-semibold tracking-[0.14em] uppercase', isToday ? 'text-acc-strong' : 'text-[var(--print)]')}>{wd}</small>
         {isToday && <span aria-hidden="true" className="-rotate-[5deg] font-hand text-[16px] leading-none font-semibold text-mute">today</span>}
         {holidays.length > 0 && <HolidayMark list={holidays} />}
-        <em className={cx('flex min-w-0 items-center gap-2.5 text-[11px] text-mute not-italic tabular-nums', mirror ? 'ml-auto min-[900px]:mr-auto min-[900px]:ml-0' : 'ml-auto')}>
-          {weather && <WeatherBadge w={weather} size={12} className="flex-none gap-[3px] text-[11px] text-[var(--print)]" />}
+        {/* a trip on this day: a piece of its washi tape with the place, linked to the trip */}
+        <WeekTripTape day={k} />
+        <em className={cx('flex min-w-0 items-center gap-2.5 text-[12.5px] text-mute not-italic tabular-nums', mirror ? 'ml-auto min-[900px]:mr-auto min-[900px]:ml-0' : 'ml-auto')}>
+          {weather && <WeatherBadge w={weather} size={12} className="flex-none gap-[3px] text-[12.5px] text-[var(--print)]" />}
           {all.length > 0 && <span className={cx('whitespace-nowrap', isToday && 'text-acc-strong')}>{left ? `${left} left` : 'all done'}</span>}
           {focus > 0 && <span className="whitespace-nowrap">{fmtMin(focus)} focus</span>}
           {showJournal && tucked && (
@@ -633,7 +632,7 @@ function DayRow({ d, list: all, days, hideDone, focus, weather, holidays, compac
             <li className={cx('min-h-[30px] font-hand text-[19px] leading-[30px] font-semibold text-mute', textInset)}>All done here</li>
           )}
         </ul>
-        <form data-add className="flex-none" onSubmit={submit}>
+        <form ref={addForm} data-add className="flex-none" onSubmit={submit}>
           <input value={text} onChange={e => setText(e.target.value)} placeholder="+ write here"
             aria-label={`New note for ${wd} ${d.getDate()}. You can type a time, #colour or a repeat, like “call Sam 3pm #blue”`}
             className={cx('min-h-[30px] w-full border-0 bg-transparent py-0 font-hand text-[20px] leading-[30px] font-semibold text-[var(--hand-ink)] placeholder:text-mute placeholder:opacity-60', textInset)} />
@@ -656,7 +655,7 @@ function DayRow({ d, list: all, days, hideDone, focus, weather, holidays, compac
         <div
           ref={footer}
           onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setWriting(false); }}
-          style={{ top: -gap }}
+          style={{ top: -lift }}
           className={cx(
             'relative h-[30px] flex-none rounded-[4px] [background-image:linear-gradient(to_top,var(--rule)_1px,transparent_1px)]',
             'has-[input:focus-visible]:outline-[3px] has-[input:focus-visible]:outline-offset-1 has-[input:focus-visible]:outline-acc has-[input:focus-visible]:outline-solid',

@@ -6,6 +6,7 @@ import { usePlanner, type Color, type Note, type Repeat } from './PlannerProvide
 import { REPEAT_LABEL } from '@/lib/repeat';
 import { dialog, fade } from '@/lib/motion';
 import { Swatches } from './Swatches';
+import { AllowRemindersCard, RemindersOffLine, useNotifyPermission } from './ReminderPrompt';
 import { CloseIcon, PlusIcon, StarIcon } from './Icons';
 import { Button, NOTE_BG, cx } from './ui';
 
@@ -29,7 +30,9 @@ export function NoteDialog() {
 }
 
 function NoteForm({ note, fresh }: { note: Note; fresh: boolean }) {
-  const { closeEditor, updateNote, removeNote, enableReminders, today, showToast, setPriority, notes } = usePlanner();
+  const { closeEditor, updateNote, removeNote, today, showToast, setPriority, notes } = usePlanner();
+  const [perm, refreshPerm] = useNotifyPermission();
+  const [asking, setAsking] = useState(false);
   const [text, setText] = useState(note.text);
   const [date, setDate] = useState(note.date);
   const [time, setTime] = useState(note.time);
@@ -160,15 +163,22 @@ function NoteForm({ note, fresh }: { note: Note; fresh: boolean }) {
               className={CHECK}
               checked={remind && !!time}
               disabled={!time}
-              onChange={async e => {
+              onChange={e => {
                 const on = e.target.checked;
                 setRemind(on);
-                if (on && !(await enableReminders())) showToast('Notifications are blocked, so the reminder shows inside MyPaperDay only');
+                // ask in plain words first; the browser's own box comes after "Allow reminders"
+                refreshPerm();
+                setAsking(on && typeof Notification !== 'undefined' && Notification.permission === 'default');
               }}
             />
             Remind me{time ? ` at ${time}` : ''}
           </label>
         </div>
+        {remind && !!time && asking && perm === 'default' && (
+          <AllowRemindersCard name={text.trim() ? `“${text.trim().slice(0, 60)}”` : 'this note'}
+            onDone={ok => { setAsking(false); refreshPerm(); if (ok) showToast('Reminders are on'); }} />
+        )}
+        {remind && !!time && perm === 'denied' && <RemindersOffLine />}
         <label className={LABEL}>Project
           <input
             type="text"

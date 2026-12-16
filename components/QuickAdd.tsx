@@ -64,34 +64,35 @@ export function QuickAdd({ open, setOpen, voice, onVoiceUsed }: { open: boolean;
     if (n.remind) enableReminders();
     close();
     if (edit) openEditor(n.id);
-    else showToast(`Added to ${shortDate(day)}`, { label: 'Edit', run: () => openEditor(n.id) });
+    else showToast(tr('Added to {day}').replace('{day}', shortDate(day)), { label: tr('Edit'), run: () => openEditor(n.id) });
   };
 
   return (
     <div className="relative">
       <Button
         variant="primary"
-        title="Jot a note ( N )"
+        title={`${tr('Jot a note')} ( N )`}
         aria-keyshortcuts="N"
         disabled={!ready}
         aria-expanded={open}
         aria-haspopup="dialog"
         onClick={() => (open ? close() : setOpen(true))}
-        aria-label="Jot a note"
-        className="whitespace-nowrap bg-gold! text-gold-ink! shadow-[0_6px_14px_-8px_#b9781a99]! max-[1080px]:w-10 max-[1080px]:px-0"
+        aria-label={tr('Jot a note')}
+        // the gold stamp: its shadow collapses as it's pressed in. Round on tablets; a short labelled pill on phones
+        className="whitespace-nowrap bg-gold! text-gold-ink! shadow-[0_6px_14px_-8px_#b9781a99]! active:not-disabled:shadow-[inset_0_1px_3px_#00000033]! max-[1080px]:size-10 max-[1080px]:px-0 pointer-coarse:max-[1080px]:size-11 max-[640px]:h-11! max-[640px]:w-auto! max-[640px]:px-3!"
       >
-        <PlusIcon width={16} height={16} /><span className="max-[1080px]:sr-only">{tr('Jot a note')}</span>
+        <PlusIcon width={16} height={16} /><span className="max-[1080px]:sr-only">{tr('Jot a note')}</span><span aria-hidden="true" className="hidden max-[640px]:inline">{tr('Jot')}</span>
       </Button>
       <AnimatePresence>
         {open && (
-          <PopPanel ref={box} role="dialog" aria-label="Quick add" className="w-[min(420px,calc(100vw-24px))]">
+          <PopPanel ref={box} role="dialog" aria-label={tr('Jot a note')} className="w-[min(420px,calc(100vw-24px))]">
             <form onSubmit={e => { e.preventDefault(); add(); }} className="relative">
               <input
                 autoFocus
                 value={text}
                 onChange={e => setText(e.target.value)}
-                placeholder={mic.listening ? 'Listening… say it in plain words' : 'Lunch with Sam tomorrow 1pm'}
-                aria-label="New note, in plain words"
+                placeholder={mic.listening ? tr('Listening… say it in plain words') : tr('Lunch with Sam tomorrow 1pm')}
+                aria-label={tr('New note, in plain words')}
                 aria-describedby="qa-read"
                 autoComplete="off"
                 enterKeyHint="done"
@@ -101,7 +102,7 @@ export function QuickAdd({ open, setOpen, voice, onVoiceUsed }: { open: boolean;
                 <button
                   type="button"
                   onClick={() => (mic.listening ? mic.stop() : mic.start())}
-                  aria-label={mic.listening ? 'Stop listening' : 'Say the note'}
+                  aria-label={mic.listening ? tr('Stop listening') : tr('Say the note')}
                   aria-pressed={mic.listening}
                   className={cx('absolute top-1 right-1 grid size-10 place-items-center rounded-full transition-colors duration-150',
                     mic.listening ? 'animate-pulse bg-acc text-acc-ink' : 'text-mute hover:bg-panel hover:text-ink')}
@@ -121,7 +122,7 @@ export function QuickAdd({ open, setOpen, voice, onVoiceUsed }: { open: boolean;
                 </AnimatePresence>
               ) : (
                 <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-mute">
-                  Try {EXAMPLES.map(x => (
+                  {tr('Try')} {EXAMPLES.map(x => (
                     <button
                       key={x}
                       type="button"
@@ -135,8 +136,8 @@ export function QuickAdd({ open, setOpen, voice, onVoiceUsed }: { open: boolean;
               )}
             </div>
             <div className="-mx-5 -mb-5 flex items-center justify-end gap-2 border-t border-line px-5 py-4">
-              <Button type="button" variant="ghost" onClick={() => add(true)}>More options</Button>
-              <Button type="button" variant="primary" disabled={!parsed?.text} onClick={() => add()}>Add note</Button>
+              <Button type="button" variant="ghost" onClick={() => add(true)}>{tr('More options')}</Button>
+              <Button type="button" variant="primary" disabled={!parsed?.text} onClick={() => add()}>{tr('Add note')}</Button>
             </div>
           </PopPanel>
         )}

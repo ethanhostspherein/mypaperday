@@ -129,6 +129,7 @@ export function AccountSettings() {
           </div>
         ) : (
           <div className="grid gap-2">
+            <h3 className="m-0 text-[15px] leading-snug font-semibold text-ink">Save to the cloud (optional)</h3>
             <p className="m-0 mb-1 text-[13px] leading-snug text-mute text-pretty">Sign in to keep your notes, journal and trackers on all your devices. Without an account everything stays on this one.</p>
             {a.google && (
               <>
@@ -140,7 +141,9 @@ export function AccountSettings() {
               </>
             )}
             <EmailSignIn onCode={setCode} />
-            {a.dev && <Button variant="link" className="justify-self-start text-[12px]!" onClick={() => { location.href = '/api/auth/dev'; }}>Test account (this computer only)</Button>}
+            {/* the server only offers it outside production (devLoginAllowed); the build checks again so a
+                production page can never show it, whatever the server says */}
+            {a.dev && process.env.NODE_ENV !== 'production' && <Button variant="link" className="justify-self-start text-[12px]!" onClick={() => { location.href = '/api/auth/dev'; }}>Test account (this computer only)</Button>}
           </div>
         )}
       </PopGroup>

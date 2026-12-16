@@ -13,12 +13,12 @@ export function FocusMini() {
     <Card className="flex items-center gap-3.5">
       <Link href="/focus" aria-label="Open focus timer" className="block leading-[0]"><HourglassMark size={52} /></Link>
       <div className="min-w-0">
-        <small className="block max-w-[160px] truncate text-[13px] text-mute">{task ? task : 'Focus timer'}</small>
+        <small className="block max-w-[160px] truncate text-sm text-mute">{task ? task : 'Focus timer'}</small>
         <div className="text-[32px] leading-[1.05] font-extrabold tracking-[-.03em] tabular-nums">{fmtTimer(timer.left)}</div>
       </div>
       <button
         type="button"
-        className="ml-auto grid size-[46px] flex-none cursor-pointer place-items-center rounded-full border-0 bg-ink text-panel transition-transform duration-150 ease-out active:scale-[.96] active:duration-[60ms] motion-reduce:active:scale-100"
+        className="ml-auto grid size-[46px] flex-none cursor-pointer place-items-center rounded-full border-0 bg-ink text-on-ink transition-transform duration-150 ease-out active:scale-[.96] active:duration-[60ms] motion-reduce:active:scale-100"
         onClick={toggleTimer}
         aria-label={timer.running ? 'Pause timer' : 'Start timer'}
       >

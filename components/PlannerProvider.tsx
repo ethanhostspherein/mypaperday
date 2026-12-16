@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { addDays, dateKey, fmtTimer } from '@/lib/dates';
 import { occursOn, type Repeat } from '@/lib/repeat';
 import { SAMPLE_NOTES } from '@/lib/config';
@@ -76,6 +76,10 @@ type Ctx = {
   openEditor: (id: string, fresh?: boolean) => void;
   closeEditor: () => void;
   newNote: (date?: string) => void;
+  /**
+   * Kept for older callers. Reading it subscribes that component to the ticking timer;
+   * new code should use usePlannerTimer() instead.
+   */
   timer: Timer;
   setTimerLength: (seconds: number) => void;
   toggleTimer: () => void;
@@ -84,11 +88,50 @@ type Ctx = {
   sessions: Session[];
 };
 
-const PlannerContext = createContext<Ctx | null>(null);
-export const usePlanner = () => {
+/**
+ * The focus timer ticks four times a second, so it lives in its own small store instead of
+ * the planner context: only the components that show the countdown re-render with it.
+ */
+type TimerStore = { get: () => Timer; set: (t: Timer) => void; subscribe: (fn: () => void) => () => void };
+function createTimerStore(initial: Timer): TimerStore {
+  let value = initial;
+  const subs = new Set<() => void>();
+  return {
+    get: () => value,
+    set: t => { if (t === value) return; value = t; subs.forEach(fn => fn()); },
+    subscribe: fn => { subs.add(fn); return () => { subs.delete(fn); }; },
+  };
+}
+
+const PlannerContext = createContext<Omit<Ctx, 'timer'> | null>(null);
+const TimerContext = createContext<TimerStore | null>(null);
+
+/** The live focus timer. Re-renders the caller on every tick while it runs. */
+export function usePlannerTimer(): Timer {
+  const store = useContext(TimerContext);
+  if (!store) throw new Error('usePlannerTimer must be used inside PlannerProvider');
+  return useSyncExternalStore(store.subscribe, store.get, store.get);
+}
+
+/**
+ * The planner. `timer` is still on the result for older callers, but it is read lazily:
+ * only a component that actually reads `timer` re-renders as it ticks.
+ */
+export const usePlanner = (): Ctx => {
   const c = useContext(PlannerContext);
-  if (!c) throw new Error('usePlanner must be used inside PlannerProvider');
-  return c;
+  const store = useContext(TimerContext);
+  if (!c || !store) throw new Error('usePlanner must be used inside PlannerProvider');
+  const readsTimer = useRef(false);
+  const [tick, bump] = useReducer((x: number) => x + 1, 0);
+  useEffect(() => store.subscribe(() => { if (readsTimer.current) bump(); }), [store]);
+  return useMemo(() => {
+    const out = { ...c } as Ctx;
+    Object.defineProperty(out, 'timer', {
+      enumerable: true,
+      get: () => { readsTimer.current = true; return store.get(); },
+    });
+    return out;
+  }, [c, store, tick]); // eslint-disable-line react-hooks/exhaustive-deps
 };
 
 const NOTES_KEY = 'tackday.notes.v1';
@@ -142,6 +185,9 @@ export function PlannerProvider({ children }: { children: ReactNode }) {
   const [editing, setEditing] = useState<Ctx['editing']>(null);
   const [toast, setToast] = useState<Toast | null>(null);
   const [timer, setTimer] = useState<Timer>({ len: 1500, left: 1500, running: false, taskId: '' });
+  // the ticking timer is handed out through this store, not the planner context
+  const [timerStore] = useState(() => createTimerStore(timer));
+  useLayoutEffect(() => { timerStore.set(timer); }, [timerStore, timer]);
   const [announce, setAnnounce] = useState('');
   const endRef = useRef(0);
   const notesRef = useRef(notes);
@@ -328,7 +374,7 @@ export function PlannerProvider({ children }: { children: ReactNode }) {
       if (left <= 0) {
         clearInterval(iv);
         chime();
-        const task = notes.find(n => n.id === timer.taskId)?.text || 'Focus session';
+        const task = notesRef.current.find(n => n.id === timer.taskId)?.text || 'Focus session';
         const minutes = Math.round(timer.len / 60);
         setSessions(s => [{ task, minutes, at: Date.now() }, ...s].slice(0, 1000));
         setTimer(t => ({ ...t, left: 0, running: false }));
@@ -337,7 +383,7 @@ export function PlannerProvider({ children }: { children: ReactNode }) {
       } else setTimer(t => ({ ...t, left }));
     }, 250);
     return () => clearInterval(iv);
-  }, [timer.running, timer.taskId, timer.len, notes, showToast, toggleTimer]);
+  }, [timer.running, timer.taskId, timer.len, showToast, toggleTimer]);
 
   // The tab shows the countdown while running, then gives the route its own title back.
   const baseTitle = useRef('');
@@ -396,19 +442,27 @@ export function PlannerProvider({ children }: { children: ReactNode }) {
   const setTimerLength = useCallback((s: number) => setTimer(t => ({ ...t, len: s, left: s, running: false })), []);
   const setTimerTask = useCallback((id: string) => setTimer(t => ({ ...t, taskId: id })), []);
 
-  const value: Ctx = {
+  // No `timer` here: a tick must not re-render every planner user.
+  const value = useMemo<Omit<Ctx, 'timer'>>(() => ({
     ready, today, notes, notesOn, fresh, selected, select: setSelected,
     addNote, updateNote, placeNotes, toggleNote, enableReminders, setPriority, priorityOn, removeNote, clearSamples, showToast,
     editing, openEditor, closeEditor, newNote,
-    timer, setTimerLength, toggleTimer, resetTimer, setTimerTask, sessions,
-  };
+    setTimerLength, toggleTimer, resetTimer, setTimerTask, sessions,
+  }), [
+    ready, today, notes, notesOn, fresh, selected,
+    addNote, updateNote, placeNotes, toggleNote, enableReminders, setPriority, priorityOn, removeNote, clearSamples, showToast,
+    editing, openEditor, closeEditor, newNote,
+    setTimerLength, toggleTimer, resetTimer, setTimerTask, sessions,
+  ]);
 
   return (
-    <PlannerContext.Provider value={value}>
-      {children}
-      <p className="sr-only" role="status" aria-live="polite">{announce}</p>
-      {toast && <ToastBar key={toast.id} toast={toast} onDone={() => setToast(null)} />}
-    </PlannerContext.Provider>
+    <TimerContext.Provider value={timerStore}>
+      <PlannerContext.Provider value={value}>
+        {children}
+        <p className="sr-only" role="status" aria-live="polite">{announce}</p>
+        {toast && <ToastBar key={toast.id} toast={toast} onDone={() => setToast(null)} />}
+      </PlannerContext.Provider>
+    </TimerContext.Provider>
   );
 }
 

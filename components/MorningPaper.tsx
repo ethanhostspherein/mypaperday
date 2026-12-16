@@ -34,11 +34,70 @@ function ago(iso: string | undefined) {
 const clock = (ms: number) => { const d = new Date(ms); return `${d.getHours()}:${pad(d.getMinutes())}`; };
 const dayOfYear = (d: Date) => Math.round((d.getTime() - new Date(d.getFullYear(), 0, 1).getTime()) / 864e5) + 1;
 
+/** the paper stays folded until it's opened; the choice is kept on this device */
+const OPEN_KEY = 'tackday.paper.open';
+/** Tech comes from Hacker News, which is a lot for most readers: it prints only once asked for */
+const TECH_KEY = 'tackday.paper.tech';
+const readFlag = (k: string) => { try { return localStorage.getItem(k) === '1'; } catch { return false; } };
+const writeFlag = (k: string, on: boolean) => { try { localStorage.setItem(k, on ? '1' : '0'); } catch {} };
+
 export function MorningPaper({ day }: { day: string }) {
-  const { edition, isToday, refresh, sections } = useEdition(day);
+  const [open, setOpen] = useState(false);
+  useEffect(() => { setOpen(readFlag(OPEN_KEY)); }, []);
+  const unfold = () => { writeFlag(OPEN_KEY, true); setOpen(true); };
+  const fold = () => { writeFlag(OPEN_KEY, false); setOpen(false); };
+  return open ? <OpenPaper day={day} onFold={fold} /> : <FoldedPaper day={day} onOpen={unfold} />;
+}
+
+/** Today's paper, folded on the desk: one tap opens it. */
+function FoldedPaper({ day, onOpen }: { day: string; onOpen: () => void }) {
+  const d = parseKey(day);
+  return (
+    <button type="button" onClick={onOpen} aria-label="Today’s paper: tap to read"
+      className={cx(
+        'group relative block w-full max-w-[520px] -rotate-[.6deg] cursor-pointer overflow-hidden rounded-[3px] border-0 bg-paper p-0 text-left text-ink',
+        'shadow-[0_1px_1px_#0002,0_12px_22px_-12px_#3c2d1980,0_2px_0_-1px_var(--paper),0_3px_0_-1px_#0000001f] ring-1 ring-line/70',
+        'transition-transform duration-200 ease-out hover:-translate-y-0.5 hover:rotate-0 active:scale-[.99] motion-reduce:transition-none',
+        'focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-acc',
+        SERIF,
+      )}>
+      {/* the fold: a soft crease across the middle, lighter above, shaded below */}
+      <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-1/2 h-px bg-[#0000001f] shadow-[0_1px_0_#ffffff80]" />
+      <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-1/2 bottom-0 bg-[linear-gradient(to_bottom,#00000012,transparent_40%)]" />
+      <span className="relative block px-6 pt-5 pb-6 max-[640px]:px-4">
+        <span className="block text-center text-[clamp(24px,6vw,34px)] leading-none font-black tracking-[-.02em]">The Morning Paper</span>
+        <span aria-hidden="true" className="mt-2 block border-t-[3px] border-ink" />
+        <span aria-hidden="true" className="mt-[2px] block border-t border-ink/60" />
+        <span className="block py-1 text-center font-sans text-[12px] font-medium text-mute tabular-nums">{WEEKDAYS[dowIndex(d)]} {d.getDate()} {MONTHS[d.getMonth()]} {d.getFullYear()}</span>
+        {/* a few printed lines peeking out, like columns of type */}
+        <span aria-hidden="true" className="mt-3 grid grid-cols-3 gap-4 opacity-40">
+          {[0, 1, 2].map(i => (
+            <span key={i} className="grid gap-1.5">
+              {['w-[95%]', 'w-[80%]', 'w-[88%]'].map(w => <span key={w} className={cx('block h-[5px] rounded-[1px] bg-ink/40', w)} />)}
+            </span>
+          ))}
+        </span>
+        <span className="mt-5 flex justify-center">
+          <span className="inline-flex min-h-11 items-center rounded-full bg-ink px-5 font-sans text-[15px] font-semibold text-on-ink shadow-[0_2px_6px_#0003] transition-[filter] duration-150 group-hover:brightness-125">
+            Today’s paper: tap to read
+          </span>
+        </span>
+      </span>
+    </button>
+  );
+}
+
+function OpenPaper({ day, onFold }: { day: string; onFold: () => void }) {
+  const { edition, isToday, refresh, sections: chosen } = useEdition(day);
   const [status, setStatus] = useState<'idle' | 'loading' | 'error'>('idle');
   const [online, setOnline] = useState(true);
   const [tab, setTab] = useState<NewsSection | 'all'>('all');
+  const [tech, setTech] = useState(false);
+  useEffect(() => { setTech(readFlag(TECH_KEY)); }, []);
+  const showTech = (on: boolean) => { writeFlag(TECH_KEY, on); setTech(on); };
+  // what prints: the chosen sections, with Tech (Hacker News) left out until it's asked for
+  const sections = tech ? chosen : chosen.filter(s => s !== 'tech');
+  const techHidden = !tech && chosen.includes('tech');
 
   useEffect(() => {
     const sync = () => setOnline(navigator.onLine);
@@ -67,13 +126,17 @@ export function MorningPaper({ day }: { day: string }) {
     return (
       <section className="rounded-2xl bg-paper p-6 text-center shadow-card ring-1 ring-line/70">
         <p className="m-0 text-[15px] text-mute">No news sections are chosen.</p>
-        <Button className="mt-3" onClick={() => dispatchEvent(new Event('tackday:settings'))}>Choose sections</Button>
+        <div className="mt-3 flex flex-wrap justify-center gap-2">
+          {techHidden && <Button onClick={() => showTech(true)}>Show Tech news</Button>}
+          <Button onClick={() => dispatchEvent(new Event('tackday:settings'))}>Choose sections</Button>
+          <Button variant="ghost" onClick={onFold}>Fold the paper</Button>
+        </div>
       </section>
     );
   }
 
   const d = parseKey(day);
-  const list = edition ? (tab === 'all' ? edition.headlines : edition.headlines.filter(h => h.section === tab)) : [];
+  const list = edition ? edition.headlines.filter(h => (tab === 'all' ? sections.includes(h.section) : h.section === tab)) : [];
   let body: React.ReactNode;
   if (edition) {
     body = list.length ? <Spread key={day + tab} list={list} showAgo={isToday} /> : <Quiet>No headlines in this section today.</Quiet>;
@@ -125,6 +188,16 @@ export function MorningPaper({ day }: { day: string }) {
         <span className="@max-[759px]:hidden">{[...new Set(sections.map(s => NEWS_SECTIONS[s].source))].join(' · ')}</span>
       </div>
       <div aria-hidden="true" className="border-t border-ink/60" />
+      <div className="flex flex-wrap items-center justify-end gap-x-4 font-sans">
+        <button type="button" onClick={() => showTech(!tech)} hidden={!chosen.includes('tech')}
+          className="min-h-11 cursor-pointer border-0 bg-transparent px-1 text-[13px] font-semibold text-acc-strong underline-offset-2 hover:underline">
+          {tech ? 'Hide Tech news' : 'Show Tech news (Hacker News)'}
+        </button>
+        <button type="button" onClick={onFold}
+          className="min-h-11 cursor-pointer border-0 bg-transparent px-1 text-[13px] font-semibold text-acc-strong underline-offset-2 hover:underline">
+          Fold the paper
+        </button>
+      </div>
 
       <div aria-live="polite" aria-busy={status === 'loading' && !edition}>{body}</div>
 

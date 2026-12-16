@@ -5,7 +5,8 @@ import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { BellRing, CalendarDays, ChevronLeft, ChevronRight, Pencil, Plus, Printer, Trash2, X, Pill as PillIcon } from 'lucide-react';
 import { Button, Card, CardHeader, cx, progressStatus } from './ui';
-import { usePlanner } from './PlannerProvider';
+import { AllowRemindersCard, RemindersOffLine, useNotifyPermission } from './ReminderPrompt';
+import { useDialog } from '@/lib/useDialog';
 import { addDays, dateKey, parseKey } from '@/lib/dates';
 import {
   FORMS, MEDS, PILL_COLORS, adherence, dayStatus, daysLeft, deleteMed, doseLine, dosesOn, logDose, newMed, saveMed, stockLeft, unitOf, useMeds,
@@ -141,6 +142,10 @@ export function MedsCard({ day: today }: { day: string }) {
   const [day, setDay] = useState(today);
   const [manage, setManage] = useState<'list' | 'history' | null>(null);
   const [editing, setEditing] = useState<Med | null>(null);
+  // the medicine whose reminder needs the browser's permission, asked in plain words first
+  const [askFor, setAskFor] = useState<string | null>(null);
+  const [perm, refreshPerm] = useNotifyPermission();
+  const reminding = s.list.some(m => m.remind && !m.paused);
   useEffect(() => setDay(today), [today]);
   const doses = dosesOn(s, day);
   const taken = doses.filter(d => d.log?.s === 'taken').length;
@@ -154,8 +159,9 @@ export function MedsCard({ day: today }: { day: string }) {
       <CardHeader title="Vitamins & medicines" id="meds-title" icon={PillIcon} status={doses.length ? progressStatus(taken / doses.length, ['All taken', 'Getting there', 'Not yet']) : null} meta={doses.length ? `${taken}/${doses.length}` : undefined}>
         {s.list.length > 0 && (
           <>
+            {/* icon-sm grows a 44px touch ring; the gap keeps the two rings from overlapping */}
             <Button variant="icon-sm" aria-label="History" title="History" onClick={() => setManage('history')}><CalendarDays size={15} /></Button>
-            <Button variant="icon-sm" aria-label="Edit medicines" title="Edit medicines" onClick={() => setManage('list')}><Pencil size={14} /></Button>
+            <Button variant="icon-sm" aria-label="Edit medicines" title="Edit medicines" className="pointer-coarse:ml-3.5" onClick={() => setManage('list')}><Pencil size={14} /></Button>
           </>
         )}
       </CardHeader>
@@ -171,6 +177,10 @@ export function MedsCard({ day: today }: { day: string }) {
       ) : (
         <>
           <PillBox day={day} today={today} onPick={setDay} />
+          {askFor && perm === 'default' && (
+            <AllowRemindersCard className="mb-3" name={askFor} onDone={() => { setAskFor(null); refreshPerm(); }} />
+          )}
+          {reminding && perm === 'denied' && <RemindersOffLine className="mb-3" />}
           {low.map(m => (
             <p key={m.id} className="m-0 mb-2.5 flex items-center gap-2 rounded-xl bg-[color-mix(in_srgb,#f2a93b_16%,var(--panel))] px-3 py-2 text-[12.5px] text-ink">
               <BellRing size={14} className="flex-none text-[#b86d0b]" />
@@ -185,29 +195,39 @@ export function MedsCard({ day: today }: { day: string }) {
                   const done = d.log?.s === 'taken', skipped = d.log?.s === 'skipped';
                   const late = !d.log && (day < today || (day === today && d.time < nowHM));
                   return (
-                    <motion.li key={d.key} layout className="flex min-h-14 items-center gap-3 border-b border-line/70 py-1.5 last:border-b-0">
-                      <span className={cx('grid size-10 flex-none place-items-center rounded-xl bg-soft transition-opacity', (done || skipped) && 'opacity-45')}>
+                    <motion.li key={d.key} layout className="flex min-h-14 flex-wrap items-center gap-x-3 gap-y-2 border-b border-line/70 py-2.5 last:border-b-0">
+                      <span className={cx('grid size-10 flex-none place-items-center self-start rounded-xl bg-soft transition-opacity', (done || skipped) && 'opacity-45')}>
                         <Pill form={d.med.form} color={d.med.color} size={30} />
                       </span>
-                      <span className="grid min-w-0 flex-1">
-                        <span className={cx('truncate text-[14px] font-semibold', done && 'text-mute line-through', skipped && 'text-mute')}>{d.med.name}</span>
-                        <span className="truncate text-[12px] text-mute">
-                          {nice(d.time)} · {doseLine(d.med)}{d.med.note ? ` · ${d.med.note}` : ''}
-                        </span>
+                      {/* nothing here is cut off: the dose and how to take it matter */}
+                      <span className="grid min-w-[min(100%,11rem)] flex-1 gap-0.5">
+                        <span className={cx('text-[15px] leading-snug font-semibold break-words', done && 'text-mute line-through', skipped && 'text-mute')}>{d.med.name}</span>
+                        <span className="text-[13px] leading-snug text-mute break-words tabular-nums">{nice(d.time)} · {doseLine(d.med)}</span>
+                        {d.med.note && <span className="text-[14px] leading-snug text-ink break-words">{d.med.note}</span>}
+                        {late && (
+                          // a written tag, so lateness never depends on colour alone
+                          <span className="mt-1 inline-flex w-fit items-center gap-1 rounded-[4px] border border-[#c4541f80] bg-[#fdeee4] px-1.5 py-px text-[12.5px] font-semibold text-[#9c3d12] shadow-[inset_0_1px_0_#fff8] tabular-nums dark:bg-[#3a1f12] dark:text-[#f5ad85]">
+                            Late · {nice(d.time)}
+                          </span>
+                        )}
                       </span>
                       {d.log ? (
                         <button type="button" onClick={() => logDose(day, d.med.id, d.time, null)}
-                          className={cx('min-h-9 cursor-pointer rounded-full px-3 text-[12px] font-semibold', done ? 'bg-[#e3f1e6] text-[#2f7a45] dark:bg-[#1f3a28] dark:text-[#9fd8ad]' : 'bg-soft text-mute')}
+                          className={cx('ml-auto min-h-9 cursor-pointer rounded-full px-3 text-[13px] font-semibold pointer-coarse:min-h-11', done ? 'bg-[#e3f1e6] text-[#2f7a45] dark:bg-[#1f3a28] dark:text-[#9fd8ad]' : 'border border-line bg-soft text-mute')}
                           aria-label={`Undo: ${d.med.name} ${done ? 'taken' : 'skipped'}`}>
-                          {done ? `✓ ${hhmm(d.log.at)}` : 'Skipped'}
+                          {done ? `✓ Taken ${hhmm(d.log.at)}` : 'Skipped'}
                         </button>
                       ) : (
-                        <span className="flex items-center gap-1">
+                        <span className="ml-auto flex items-center gap-3">
                           <button type="button" onClick={() => logDose(day, d.med.id, d.time, 'skipped')}
-                            className="min-h-9 cursor-pointer rounded-full px-2 text-[12px] text-mute hover:text-ink">Skip</button>
+                            aria-label={`Skip ${d.med.name}`}
+                            className="min-h-9 cursor-pointer rounded-full border border-line bg-panel px-3.5 text-[13px] font-medium text-ink shadow-[0_1px_2px_#0000001a] hover:bg-soft pointer-coarse:min-h-11">
+                            Skip
+                          </button>
                           <button type="button" onClick={() => logDose(day, d.med.id, d.time, 'taken')}
-                            className={cx('min-h-9 cursor-pointer rounded-full px-3.5 text-[12.5px] font-semibold transition-transform active:scale-[.95]', late ? 'bg-[#d9622b] text-white' : 'bg-acc-strong text-acc-ink')}>
-                            Take
+                            aria-label={`Mark ${d.med.name} taken`}
+                            className={cx('min-h-9 cursor-pointer rounded-full px-4 text-[13.5px] font-semibold shadow-[inset_0_1px_0_#ffffff40,0_4px_10px_-6px_#0007] transition-transform active:scale-[.95] pointer-coarse:min-h-11', late ? 'bg-[#b9481a] text-white' : 'bg-acc-strong text-acc-ink')}>
+                            Mark taken
                           </button>
                         </span>
                       )}
@@ -223,7 +243,8 @@ export function MedsCard({ day: today }: { day: string }) {
       )}
 
       <MedsDialog view={manage} setView={setManage} today={today} onEdit={m => setEditing(m)} />
-      <MedEditor med={editing} onClose={() => setEditing(null)} />
+      <MedEditor med={editing} onClose={() => setEditing(null)}
+        onSaved={m => { if (m.remind && !m.paused && typeof Notification !== 'undefined' && Notification.permission === 'default') setAskFor(m.name); refreshPerm(); }} />
     </Card>
   );
 }
@@ -232,14 +253,8 @@ export function MedsCard({ day: today }: { day: string }) {
 
 function Sheet({ open, onClose, title, children, wide }: { open: boolean; onClose: () => void; title: string; children: React.ReactNode; wide?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const back = document.activeElement as HTMLElement | null;
-    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } };
-    document.addEventListener('keydown', k, true);
-    setTimeout(() => box.current?.querySelector<HTMLElement>('input, button, select')?.focus(), 30);
-    return () => { document.removeEventListener('keydown', k, true); back?.focus?.(); };
-  }, [open, onClose]);
+  // focus, Tab, Esc (top sheet only), the page behind made inert, focus handed back on close
+  useDialog(box, { open, onClose });
   if (typeof document === 'undefined') return null;
   return createPortal(
     <AnimatePresence>
@@ -305,7 +320,7 @@ function MedsDialog({ view, setView, today, onEdit }: { view: 'list' | 'history'
 const schedText = (m: Med) =>
   m.every > 1 ? `every ${m.every} days` : !m.days.length || m.days.length === 7 ? 'every day' : m.days.slice().sort().map(d => DOW[d]).join(' ');
 
-function MedEditor({ med, onClose }: { med: Med | null; onClose: () => void }) {
+function MedEditor({ med, onClose, onSaved }: { med: Med | null; onClose: () => void; onSaved: (m: Med) => void }) {
   const s = useMeds();
   const [m, setM] = useState<Med | null>(med);
   const [stockOn, setStockOn] = useState(false);
@@ -319,8 +334,10 @@ function MedEditor({ med, onClose }: { med: Med | null; onClose: () => void }) {
 
   const save = () => {
     if (!m || !m.name.trim()) return;
-    saveMed({ ...m, name: m.name.trim().slice(0, 60), strength: m.strength.trim().slice(0, 30), note: m.note.trim().slice(0, 60), times: [...new Set(m.times)].sort(), stock: stockOn ? m.stock ?? 0 : null, stockAt: Date.now() });
+    const saved: Med = { ...m, name: m.name.trim().slice(0, 60), strength: m.strength.trim().slice(0, 30), note: m.note.trim().slice(0, 60), times: [...new Set(m.times)].sort(), stock: stockOn ? m.stock ?? 0 : null, stockAt: Date.now() };
+    saveMed(saved);
     onClose();
+    onSaved(saved);
   };
 
   return (

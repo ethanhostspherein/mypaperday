@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect } from 'react';
 import Link from 'next/link';
 import { motion } from 'motion/react';
 import { ArrowRight, MapPin, NotebookPen } from 'lucide-react';
@@ -16,9 +17,18 @@ import { CoachCard } from './CoachCard';
 import { FocusMini } from './FocusMini';
 import { PaperClip } from './PaperClip';
 import { CarryOver, CheckInCard, DayProgress, RoutinesCard, WaterCard } from './TodayHub';
+import { HabitsCard } from './HabitsCard';
+import { MoneyCard, SavingsCard } from './MoneyCards';
+import { MealsCard } from './MealCards';
+import { NextTripCard } from './TripCards';
+import { Welcome } from './Welcome';
+import { ArrangeToday, CardFrame } from './ArrangeToday';
+import { CARD_IDS, LEGACY_CARDS, TODAY, chosenCards, finishWelcome, useToday, type CardId } from '@/lib/today';
+import { HABITS } from '@/lib/tracking';
+import { MEDS } from '@/lib/meds';
+import { CHECKINS, SUPPS, WATER } from '@/lib/wellbeing';
 import { MedsCard } from './Meds';
 import { MoveCard, ReadingCard, SleepCard } from './BodyCards';
-import { HabitOfWeekCard } from './ExtraCards';
 import { Masonry } from './Masonry';
 import { useForecast, useHolidays } from '@/lib/daily';
 import { useMonthPhotos } from '@/lib/monthPhoto';
@@ -34,34 +44,75 @@ import { ease, stagger, t } from '@/lib/motion';
 const greeting = (h: number) => (h < 5 ? 'Good night' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening');
 const rise = { hidden: { opacity: 0, y: 10 }, shown: { opacity: 1, y: 0, transition: { duration: 0.42, ease: ease.out } } };
 
+/** Each card Today can show, by its id in mypaperday.today.v1 (the morning paper is laid out on its own, below). */
+const CARDS: Partial<Record<CardId, (day: string) => React.ReactNode>> = {
+  plan: day => <TodayPlan day={day} />,
+  habits: day => <HabitsCard day={day} />,
+  water: day => <WaterCard day={day} />,
+  meds: day => <MedsCard day={day} />,
+  checkin: day => <CheckInCard day={day} />,
+  sleep: day => <SleepCard day={day} />,
+  steps: day => <MoveCard day={day} />,
+  reading: day => <ReadingCard day={day} />,
+  money: day => <MoneyCard day={day} />,
+  savings: () => <SavingsCard />,
+  meals: day => <MealsCard day={day} />,
+  trip: day => <NextTripCard day={day} />,
+  routines: day => <RoutinesCard day={day} />,
+  focus: () => <FocusMini />,
+  countdowns: () => <Countdowns />,
+  coach: day => <CoachCard day={day} />,
+};
+/** cards without a title row get the menu button padded in beside them */
+const PAD: Partial<Record<CardId, 'card'>> = { focus: 'card' };
+const AVAILABLE = CARD_IDS.filter(id => id === 'news' || CARDS[id]);
+
+/** Someone who already wrote notes, logged medicines or ticked habits here isn't new. */
+function usedBefore(notes: { sample?: boolean }[]) {
+  if (notes.some(n => !n.sample)) return true;
+  if (MEDS.get().list.length || SUPPS.get().list.length) return true;
+  if (Object.keys(HABITS.get().ticks).length) return true;
+  try { if (localStorage.getItem('tackday.habits.v1')) return true; } catch {}
+  return Object.keys(WATER.get().glasses).length > 0 || Object.keys(CHECKINS.get()).length > 0;
+}
+
 export function BriefingView() {
-  const { ready, today } = usePlanner();
+  const { ready, today, notes } = usePlanner();
+  const choice = useToday();
+  // people who used Today before it could be arranged keep every card they had, and skip the welcome
+  const existing = ready && !choice.onboarded && usedBefore(notes);
+  useEffect(() => {
+    if (existing) finishWelcome(chosenFromSaved(TODAY.get().cards) ? undefined : LEGACY_CARDS);
+  }, [existing]);
   if (!ready) return <div className="min-h-[70vh]" />;
+  const welcome = !choice.onboarded && !existing;
+  const cards = existing && !chosenFromSaved(choice.cards) ? LEGACY_CARDS : chosenCards(choice);
   return (
     <motion.div variants={stagger(0.07)} initial="hidden" animate="shown" className="grid gap-5">
       <h1 className="sr-only">Today</h1>
       <motion.div variants={rise}><Hero day={today} /></motion.div>
-      <motion.div variants={rise}><DayProgress day={today} /></motion.div>
-      <CarryOver day={today} />
-      {/* the day's cards, packed into columns so there are no holes; long-term trackers live on Journal */}
-      <Masonry>
-        <motion.div key="plan" variants={rise}><TodayPlan day={today} /></motion.div>
-        <motion.div key="routines" variants={rise}><RoutinesCard day={today} /></motion.div>
-        <motion.div key="meds" variants={rise}><MedsCard day={today} /></motion.div>
-        <motion.div key="checkin" variants={rise}><CheckInCard day={today} /></motion.div>
-        <motion.div key="water" variants={rise}><WaterCard day={today} /></motion.div>
-        <motion.div key="sleep" variants={rise}><SleepCard day={today} /></motion.div>
-        <motion.div key="move" variants={rise}><MoveCard day={today} /></motion.div>
-        <motion.div key="reading" variants={rise}><ReadingCard day={today} /></motion.div>
-        <motion.div key="habit" variants={rise}><HabitOfWeekCard day={today} /></motion.div>
-        <motion.div key="countdowns" variants={rise}><Countdowns /></motion.div>
-        <motion.div key="focus" variants={rise}><FocusMini /></motion.div>
-        <motion.div key="coach" variants={rise}><CoachCard day={today} /></motion.div>
-      </Masonry>
-      <motion.div variants={rise}><MorningPaper day={today} /></motion.div>
+      {welcome ? (
+        <motion.div variants={rise}><Welcome /></motion.div>
+      ) : (
+        <>
+          <DayProgress day={today} />
+          <CarryOver day={today} />
+          {/* the chosen cards, in the chosen order, packed into columns; each card keeps its column once placed */}
+          <Masonry>
+            {cards.filter(id => CARDS[id]).map(id => (
+              <CardFrame key={id} id={id} pad={PAD[id]}>{CARDS[id]!(today)}</CardFrame>
+            ))}
+          </Masonry>
+          {cards.includes('news') && <CardFrame id="news" pad="above"><MorningPaper day={today} /></CardFrame>}
+          <ArrangeToday available={AVAILABLE} />
+        </>
+      )}
     </motion.div>
   );
 }
+
+/** the saved list names at least one card (an empty or unknown list means "the default set") */
+const chosenFromSaved = (saved: unknown) => Array.isArray(saved) && saved.length > 0;
 
 function Hero({ day }: { day: string }) {
   const d = parseKey(day);
@@ -112,7 +163,7 @@ function Hero({ day }: { day: string }) {
           ) : (
             <Button variant="ghost" onClick={() => dispatchEvent(new Event('tackday:settings'))}
               className="border-[#ffffff55]! bg-[#ffffff26]! text-white! backdrop-blur-[8px] [text-shadow:none] hover:bg-[#ffffff3d]!">
-              <MapPin size={15} aria-hidden />Add your city for the weather
+              <MapPin size={15} aria-hidden />{tr('Add your city for the weather')}
             </Button>
           )}
         </div>
@@ -151,17 +202,16 @@ function TodayPlan({ day }: { day: string }) {
   const review = dowIndex(d) === 6 ? dateKey(startOfWeek(d)) : dowIndex(d) === 0 && new Date().getHours() < 12 ? dateKey(addDays(startOfWeek(d), -7)) : null;
 
   return (
-    <Card aria-labelledby="plan-title" className="relative -rotate-[.4deg] bg-[repeating-linear-gradient(var(--panel)_0_43px,color-mix(in_srgb,var(--acc)_14%,transparent)_43px_44px)] pl-11! before:absolute before:inset-y-0 before:left-8 before:w-[1.5px] before:bg-[#e7a7a0] before:content-['']">
-      {/* clipped over the empty middle of the top edge, clear of the title and the count */}
-      <PaperClip className="absolute -top-5 left-[46%]" />
-      <CardHeader title="Today’s plan" id="plan-title" icon={NotebookPen}>
-        <span className="text-[12px] text-mute tabular-nums">{list.length ? (open ? `${open} open` : 'all done') : ''}</span>
-      </CardHeader>
+    <Card aria-labelledby="plan-title" className="relative -rotate-[.4deg] pl-11! before:absolute before:inset-y-0 before:left-8 before:w-[1.5px] before:bg-[#e7a7a0] before:content-['']">
+      {/* clipped on near the top right corner, left of the card menu; the count sits by the title, clear of it */}
+      <PaperClip className="absolute -top-5 right-16" />
+      <CardHeader title="Today’s plan" id="plan-title" icon={NotebookPen} meta={list.length ? (open ? `${open} open` : 'all done') : undefined} />
       {ordered.length ? (
-        <motion.ul variants={stagger(0.04)} initial="hidden" animate="shown" className="m-0 mt-1 grid list-none p-0">
+        // ruled like a notepad: one 48px line per row, so every rule runs under a task, never through it
+        <motion.ul variants={stagger(0.04)} initial="hidden" animate="shown" className="m-0 mt-1 grid list-none bg-[repeating-linear-gradient(transparent_0_47px,color-mix(in_srgb,var(--acc)_14%,transparent)_47px_48px)] p-0">
           {ordered.map(n => (
             <motion.li key={n.id + (n.occ ?? '')} variants={{ hidden: { opacity: 0, y: 4 }, shown: { opacity: 1, y: 0, transition: t.base } }}
-              className="flex min-h-12 items-center gap-3 border-b border-line/70 last:border-b-0">
+              className="flex h-12 items-center gap-3">
               <Check done={!!n.done} onToggle={() => toggleNote(n.id, n.date)} label={`${n.done ? 'Undo' : 'Done'}: ${n.text}`} color={n.color} />
               <button type="button" onClick={() => openEditor(n.id)} className="min-w-0 flex-1 cursor-pointer border-0 bg-transparent p-0 text-left">
                 <span className={cx('block truncate font-hand text-[18px] leading-tight', n.done ? 'text-mute line-through' : n.id === pri?.id ? 'font-bold text-acc-strong' : 'text-ink')}>{n.text}</span>
@@ -171,7 +221,10 @@ function TodayPlan({ day }: { day: string }) {
           ))}
         </motion.ul>
       ) : (
-        <p className="m-0 mt-1 text-[14px] text-mute">Nothing planned. A clear day.</p>
+        <>
+          <p className="m-0 mt-1 text-[14px] text-mute">Nothing planned. A clear day.</p>
+          <p className="m-0 mt-2 -rotate-[.6deg] font-hand text-[18px] leading-snug text-[var(--hand-ink,var(--ink))]">Write what you need to do today. Tap the circle when it’s done.</p>
+        </>
       )}
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <Button variant="ghost" onClick={() => newNote(day)}><PlusIcon />Add a note</Button>

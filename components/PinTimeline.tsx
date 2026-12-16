@@ -131,7 +131,7 @@ export function PinTimeline({ shown }: { shown: Note[] }) {
               return (
                 <div key={c.key} aria-hidden="true" className="relative w-16 flex-none">
                   <i className="absolute inset-x-0 top-(--axis) z-[1] -mt-0.5 block h-1 [background:repeating-linear-gradient(90deg,#c4935f_0_4px,transparent_4px_9px)]" />
-                  <span className="absolute left-1/2 top-[calc(var(--axis)_+_12px)] -translate-x-1/2 whitespace-nowrap rounded-full bg-black/30 px-2 py-0.5 font-sans text-[10px] font-semibold text-white/80">
+                  <span className="absolute left-1/2 top-[calc(var(--axis)_+_12px)] -translate-x-1/2 whitespace-nowrap rounded-full bg-black/30 px-2 py-0.5 font-sans text-xs font-semibold text-white/80">
                     {c.days} quiet days
                   </span>
                 </div>
@@ -158,7 +158,7 @@ export function PinTimeline({ shown }: { shown: Note[] }) {
                   </b>
                 )}
                 <div className={cx('absolute grid justify-items-center leading-[1.05] text-white', TEXT_SHADOW, busy ? 'top-[calc(var(--axis)_-_54px)]' : 'top-[calc(var(--axis)_-_30px)]', past && 'opacity-70')}>
-                  {busy && <small className="font-sans text-[10px] font-semibold uppercase tracking-[.06em] opacity-85">{DOW[dowIndex(c.d)]}</small>}
+                  {busy && <small className="font-sans text-xs font-semibold uppercase tracking-[.06em] opacity-85">{DOW[dowIndex(c.d)]}</small>}
                   <span className={cx('font-sans font-bold tabular-nums', busy ? 'text-lg' : 'text-[13px] opacity-75')}>{c.d.getDate()}</span>
                 </div>
                 <motion.i
@@ -172,7 +172,7 @@ export function PinTimeline({ shown }: { shown: Note[] }) {
                       : '-mt-[5px] size-2.5 bg-white shadow-[0_1px_3px_#0006]',
                   )}
                 />
-                {now && <span className="absolute top-[calc(var(--axis)_+_14px)] z-[2] rounded-full bg-acc-strong px-[9px] py-0.5 font-sans text-[11px] font-bold text-white shadow-[0_2px_6px_#0004]">Today</span>}
+                {now && <span className="absolute top-[calc(var(--axis)_+_14px)] z-[2] rounded-full bg-acc-strong px-[9px] py-0.5 font-sans text-[0.8125rem] font-bold text-acc-ink shadow-[0_2px_6px_#0004]">Today</span>}
                 {c.repeats.length > 0 && (
                   // repeating notes: small tags tied above the line
                   <div className={cx('absolute bottom-[calc(100%_-_var(--axis)_+_62px)] grid gap-1', busy ? 'inset-x-2' : '-inset-x-10')}>
@@ -183,7 +183,7 @@ export function PinTimeline({ shown }: { shown: Note[] }) {
                         title={r.text}
                         aria-label={`${r.text}${r.time ? ` at ${r.time}` : ''}, repeats${r.done ? ', done' : ''}. Edit`}
                         className={cx(
-                          'flex min-w-0 cursor-pointer items-center gap-[5px] rounded-md text-left font-sans text-[11px] font-semibold leading-[1.2] text-note-ink shadow-[0_1px_2px_#0003] transition-[filter] hover:brightness-95 focus-visible:outline-3 focus-visible:outline-acc',
+                          'flex min-w-0 cursor-pointer items-center gap-[5px] rounded-md text-left font-sans text-[0.8125rem] font-semibold leading-[1.2] text-note-ink shadow-[0_1px_2px_#0003] transition-[filter] hover:brightness-95 focus-visible:outline-3 focus-visible:outline-acc',
                           busy ? 'px-[7px] py-[3px]' : 'mx-auto w-[22px] justify-center p-[3px]',
                           NOTE_BG[r.color],
                         )}
@@ -235,11 +235,11 @@ export function PinTimeline({ shown }: { shown: Note[] }) {
                             aria-label={`${note.text}${note.time ? ` at ${note.time}` : ''}${note.priority ? ', the day’s priority' : ''}${note.project ? `, ${note.project}` : ''}${note.done ? ', done' : overdue ? ', overdue' : ''}. Edit`}
                             className="col-span-full grid cursor-pointer gap-[3px] text-left text-inherit focus-visible:outline-3 focus-visible:outline-acc"
                           >
-                            {note.time && <time className="font-sans text-[11px] font-bold tabular-nums text-note-mute">{note.time}</time>}
+                            {note.time && <time className="font-sans text-[0.8125rem] font-bold tabular-nums text-note-mute">{note.time}</time>}
                             <span className={cx('font-hand text-[19px] font-bold leading-[1.05] [overflow-wrap:anywhere]', note.done && 'line-through opacity-50')}>{note.text}</span>
                           </button>
                           <span className="flex min-w-0 flex-wrap items-end gap-1.5 self-end pr-7">
-                            {overdue && <small className="font-sans text-[10px] font-bold uppercase tracking-[.05em] text-[#a1301a]">Overdue</small>}
+                            {overdue && <small className="font-sans text-xs font-bold uppercase tracking-[.05em] text-[#a1301a]">Overdue</small>}
                             <ProjectTag project={note.project} />
                           </span>
                           <span className="absolute bottom-1.5 right-1.5 z-[1]">
@@ -255,7 +255,7 @@ export function PinTimeline({ shown }: { shown: Note[] }) {
           })}
         </div>
         {undated > 0 && (
-          <p className="sticky bottom-2.5 left-4 m-0 w-max max-w-[calc(100%_-_32px)] -translate-y-9 rounded-full bg-black/30 px-[11px] py-[3px] text-xs text-white">
+          <p className="sticky bottom-2.5 left-4 m-0 w-max max-w-[calc(100%_-_32px)] -translate-y-9 rounded-full bg-black/30 px-[11px] py-[3px] text-sm text-white">
             {undated} without a date aren’t on the line. Switch to Board or Grouped to see them.
           </p>
         )}
@@ -271,7 +271,7 @@ export function PinTimeline({ shown }: { shown: Note[] }) {
             exit="hidden"
             onClick={backToToday}
             className={cx(
-              'absolute top-3 z-10 inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-full bg-acc-strong px-3 font-sans text-xs font-bold text-white shadow-[0_2px_8px_#0005] hover:brightness-110 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-white pointer-coarse:min-h-11',
+              'absolute top-3 z-10 inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-full bg-acc-strong px-3 font-sans text-sm font-bold text-acc-ink shadow-[0_2px_8px_#0005] hover:brightness-110 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-white pointer-coarse:min-h-11',
               away < 0 ? 'left-3' : 'right-3',
             )}
           >

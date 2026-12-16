@@ -18,7 +18,7 @@ const kalam = Kalam({ subsets: ['latin', 'devanagari'], weight: ['400', '700'], 
 
 export const metadata: Metadata = {
   title: 'MyPaperDay – Daily Planner & Calendar',
-  description: 'Your day, kept on paper. A photo desk calendar, week diary, notes desk, hourglass focus timer and a Today page with check-in, routines, weather and news. Free, no sign-up.',
+  description: 'Your day, kept on paper. Plan your day, build habits, track money, plan meals and trips. Works offline. Free, no sign-up.',
   icons: { icon: '/icons/192', apple: '/icons/180' },
   appleWebApp: { capable: true, title: 'MyPaperDay', statusBarStyle: 'default' },
 };
@@ -41,7 +41,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <PlannerProvider>
             <Header />
             {/* width and padding come from base.css (the week widens it); paper gets the whole page */}
-            <main className="print:m-0 print:max-w-none print:p-0">{children}</main>
+            <main id="main" tabIndex={-1} className="print:m-0 print:max-w-none print:p-0">{children}</main>
             <NoteDialog />
             <AccountBoot />
             <AmbientHost />

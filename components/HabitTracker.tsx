@@ -6,7 +6,9 @@ import { usePlanner } from './PlannerProvider';
 import { CloseIcon } from './Icons';
 import { cx } from './ui';
 import { InkTick } from './WeekEntry';
-import { HABITS, addHabit, removeHabit, renameHabit, streak, ticked, toggleTick, useHabits, type Habit } from '@/lib/tracking';
+import { HABITS, addHabit, byData, doneOn, removeHabit, renameHabit, streak, ticked, toggleTick, useHabits, type Habit } from '@/lib/tracking';
+import { useHealth } from '@/lib/health';
+import { useWater } from '@/lib/wellbeing';
 import { WEEKDAYS, dateKey } from '@/lib/dates';
 import { t } from '@/lib/motion';
 
@@ -26,6 +28,7 @@ const HAND = 'font-hand text-[19px] leading-[30px] font-semibold text-[var(--han
 export function HabitTracker({ days, className }: { days: Date[]; className?: string }) {
   const { today, showToast } = usePlanner();
   const state = useHabits();
+  useHealth(); useWater(); // data-linked habits tick themselves when these change
   const list = state.list;
   const keys = days.map(dateKey);
   const week = keys[0];
@@ -100,7 +103,7 @@ export function HabitTracker({ days, className }: { days: Date[]; className?: st
         list.splice(Math.min(at, list.length), 0, h);
         const ticks = { ...s.ticks };
         for (const k of tickedOn) ticks[k] = [...(ticks[k] ?? []), h.id];
-        return { list, ticks };
+        return { ...s, list, ticks };
       }),
     });
     addInput.current?.focus();
@@ -149,8 +152,10 @@ export function HabitTracker({ days, className }: { days: Date[]; className?: st
                           />
                         ) : (
                           <button type="button" data-habit={h.id} onClick={() => setEditing(h.id)} title={`${h.name} (rename)`}
-                            aria-label={`${h.name}, rename`}
+                            aria-label={`${h.name}${state.star === h.id ? ', habit of the week' : ''}, rename`}
                             className={cx(HAND, 'min-w-0 flex-1 cursor-text truncate rounded [@media(pointer:coarse)]:min-h-10 border-0 bg-transparent px-1 py-0 text-left hover:bg-[color-mix(in_srgb,var(--hand-ink)_6%,transparent)]')}>
+                            {/* the starred habit: what used to be the habit of the week (starred on Today's habits card) */}
+                            {state.star === h.id && <span aria-hidden="true" title="Habit of the week" className="mr-1 font-sans text-[14px] text-[#c98a1c]">★</span>}
                             {h.name}
                           </button>
                         )}
@@ -169,17 +174,19 @@ export function HabitTracker({ days, className }: { days: Date[]; className?: st
                       </div>
                     </th>
                     {days.map((d, c) => {
-                      const on = ticked(state, keys[c], h.id);
+                      const on = doneOn(state, keys[c], h.id);
+                      const auto = byData(state, keys[c], h.id);
                       const here = !!roving && roving[0] === r && roving[1] === c;
                       return (
                         <td key={keys[c]} className={cx(COL, c === todayCol && TODAY_COL)}>
                           <span className="inline-grid align-middle">
                             <InkTick
                               done={on}
+                              className={auto ? 'text-acc' : undefined}
                               cell={`${r}-${c}`}
                               disabled={!open[c]}
                               tabIndex={here ? 0 : -1}
-                              label={`${h.name}, ${WEEKDAYS[c]} ${d.getDate()}, ${open[c] ? (on ? 'done' : 'not done') : 'not yet'}`}
+                              label={`${h.name}, ${WEEKDAYS[c]} ${d.getDate()}, ${open[c] ? (auto ? 'done, from your data' : on ? 'done' : 'not done') : 'not yet'}`}
                               onToggle={() => tick(h, c)}
                               onFocus={() => setCur([r, c])}
                               onKeyDown={onKey(r, c)}

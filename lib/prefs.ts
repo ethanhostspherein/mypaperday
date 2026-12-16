@@ -23,6 +23,10 @@ export type Prefs = {
   sky: boolean;
   /** the words on screen: English or Hindi */
   lang: Lang;
+  /** bigger words everywhere (the class text-lg-ui on <html>) */
+  largeText: boolean;
+  /** single-key shortcuts: 1–6 switch views, N new note, T today, / search */
+  shortcuts: boolean;
 };
 
 const KEY = 'tackday.prefs.v1';
@@ -38,7 +42,7 @@ function guessCountry(): Country {
   return 'IN';
 }
 
-const BASE: Prefs = { theme: 'coast', appearance: 'system', place: null, units: 'c', news: ['world', 'india', 'tech'], country: 'IN', observances: false, sky: true, lang: 'en' };
+const BASE: Prefs = { theme: 'coast', appearance: 'system', place: null, units: 'c', news: ['world', 'india'], country: 'IN', observances: false, sky: true, lang: 'en', largeText: false, shortcuts: true };
 let current: Prefs = BASE;
 let loaded = false;
 const subs = new Set<() => void>();
@@ -64,11 +68,17 @@ export function applyAppearance(a: Appearance) {
   if (meta) meta.setAttribute('content', a === 'night' ? '#1b1236' : '#1f5a63');
 }
 
+/** Larger text: a class on <html> that the stylesheet scales the type from. */
+export function applyLargeText(on: boolean) {
+  document.documentElement.classList.toggle('text-lg-ui', on);
+}
+
 export function setPrefs(patch: Partial<Prefs>) {
   load();
   current = { ...current, ...patch };
   try { localStorage.setItem(KEY, JSON.stringify(current)); } catch {}
   if (patch.appearance) applyAppearance(current.appearance);
+  if (patch.largeText !== undefined) applyLargeText(current.largeText);
   if (patch.lang) document.documentElement.lang = current.lang === 'hi' ? 'hi' : 'en';
   subs.forEach(f => f());
 }
@@ -83,5 +93,5 @@ export function usePrefs(): Prefs {
   );
 }
 
-/** Runs before first paint (inlined in <head>) so a dark page never flashes light. */
-export const PREFS_BOOT = `try{var p=JSON.parse(localStorage.getItem('${KEY}')||'{}');if(p.appearance==='light'||p.appearance==='dark'||p.appearance==='night'){document.documentElement.style.colorScheme=p.appearance==='night'?'dark':p.appearance;document.documentElement.dataset.scheme=p.appearance}if(p.lang==='hi')document.documentElement.lang='hi'}catch(e){}`;
+/** Runs before first paint (inlined in <head>) so a dark page never flashes light and large text never jumps. */
+export const PREFS_BOOT = `try{var p=JSON.parse(localStorage.getItem('${KEY}')||'{}');if(p.appearance==='light'||p.appearance==='dark'||p.appearance==='night'){document.documentElement.style.colorScheme=p.appearance==='night'?'dark':p.appearance;document.documentElement.dataset.scheme=p.appearance}if(p.lang==='hi')document.documentElement.lang='hi';if(p.largeText)document.documentElement.classList.add('text-lg-ui')}catch(e){}`;

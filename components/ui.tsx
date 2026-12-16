@@ -1,6 +1,6 @@
 'use client';
-import { motion } from 'motion/react';
-import { forwardRef } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
+import { forwardRef, useRef } from 'react';
 import { CheckIcon } from './Icons';
 import { t } from '@/lib/motion';
 import { useT } from '@/lib/i18n';
@@ -14,14 +14,17 @@ export { cx };
 
 type BtnProps = React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'ghost' | 'icon' | 'icon-sm' | 'link' | 'dark'; active?: boolean };
 const BTN: Record<NonNullable<BtnProps['variant']>, string> = {
-  primary: 'inline-flex items-center justify-center gap-1.5 min-h-10 px-4 rounded-full bg-acc-strong text-acc-ink font-semibold shadow-[0_6px_14px_-8px_#1f5a6399] hover:brightness-110',
-  dark: 'inline-flex items-center justify-center gap-2 min-h-[52px] px-5 rounded-xl bg-ink text-panel font-semibold text-base hover:brightness-125',
-  ghost: 'inline-flex items-center justify-center gap-[7px] min-h-10 px-3.5 rounded-full border border-line bg-panel text-sm font-medium hover:bg-soft',
-  icon: 'grid place-items-center size-10 rounded-[10px] border border-line bg-panel text-ink hover:bg-soft',
-  'icon-sm': 'grid place-items-center size-[30px] rounded-lg border border-line bg-panel text-ink hover:bg-soft',
-  link: 'inline-flex items-center gap-1.5 py-1.5 px-0.5 text-[13px] text-mute underline underline-offset-[3px] hover:text-ink',
+  // an inked stamp pad: solid colour, a lit top edge, a darker foot; sinks when pressed (base.css .btn-ink)
+  primary: 'btn-ink inline-flex items-center justify-center gap-1.5 min-h-10 px-4 rounded-full bg-acc-strong text-acc-ink font-semibold hover:brightness-110 pointer-coarse:min-h-11',
+  dark: 'btn-ink inline-flex items-center justify-center gap-2 min-h-[52px] px-5 rounded-xl bg-ink text-on-ink font-semibold text-base hover:brightness-125',
+  // a tab of card stock standing a hair proud of the page (base.css .btn-paper)
+  ghost: 'btn-paper inline-flex items-center justify-center gap-[7px] min-h-10 px-3.5 rounded-full border border-line bg-panel text-sm font-medium hover:bg-soft pointer-coarse:min-h-11',
+  icon: 'btn-paper grid place-items-center size-10 rounded-[10px] border border-line bg-panel text-ink hover:bg-soft pointer-coarse:size-11',
+  // 30px drawn; on touch screens an invisible ring makes the tap area 44px
+  'icon-sm': 'btn-paper grid place-items-center size-[30px] rounded-lg border border-line bg-panel text-ink hover:bg-soft pointer-coarse:before:absolute pointer-coarse:before:-inset-[7px] pointer-coarse:before:content-[""]',
+  link: 'inline-flex items-center gap-1.5 py-1.5 px-0.5 text-sm text-mute underline underline-offset-[3px] hover:text-ink pointer-coarse:min-h-11',
 };
-/** Buttons press down slightly (scale .96, 60ms) — the press is felt, not seen. */
+/** Buttons press like paper: the edge shadow collapses, the button sinks 1px and gives a little (scale .97, 60ms). */
 export const Button = forwardRef<HTMLButtonElement, BtnProps>(function Button({ variant = 'ghost', active, className, ...p }, ref) {
   return (
     <button
@@ -29,31 +32,49 @@ export const Button = forwardRef<HTMLButtonElement, BtnProps>(function Button({ 
       {...p}
       className={cx(
         BTN[variant],
-        'transition-[transform,background-color,color,border-color,filter,box-shadow] duration-150 ease-out active:not-disabled:scale-[.96] active:not-disabled:duration-[60ms] motion-reduce:active:scale-100',
+        'transition-[transform,scale,translate,background-color,color,border-color,filter,box-shadow] duration-150 ease-out active:not-disabled:scale-[.97] active:not-disabled:duration-[60ms] motion-reduce:active:scale-100',
         'disabled:opacity-50 disabled:cursor-default cursor-pointer',
         active && variant === 'ghost' && 'bg-soft border-mute',
+        // the small icon's touch ring needs a positioned button (unless the caller already places it)
+        variant === 'icon-sm' && !/\b(absolute|fixed|sticky)\b/.test(className ?? '') && 'relative',
         className,
       )}
     />
   );
 });
 
-/** Segmented control. A pill slides under the chosen option (shared layout animation). */
+/**
+ * Segmented control. A pill slides under the chosen option (shared layout animation).
+ * Behaves as a radio group: one Tab stop (the chosen option), arrow keys move the choice.
+ */
 export function Seg<T extends string>({ options, value, onChange, label, id, render, className }: {
   options: readonly T[]; value: T; onChange: (v: T) => void; label: string; id: string;
   render?: (v: T) => React.ReactNode; className?: string;
 }) {
+  const btns = useRef<(HTMLButtonElement | null)[]>([]);
+  const current = Math.max(0, options.indexOf(value));
+  const onKey = (e: React.KeyboardEvent) => {
+    const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+    const to = e.key === 'Home' ? 0 : e.key === 'End' ? options.length - 1 : step ? (current + step + options.length) % options.length : -1;
+    if (to < 0) return;
+    e.preventDefault();
+    onChange(options[to]);
+    btns.current[to]?.focus();
+  };
   return (
-    <div role="radiogroup" aria-label={label} className={cx('relative flex gap-0.5 rounded-[11px] bg-soft p-[3px]', className)}>
-      {options.map(o => (
+    <div role="radiogroup" aria-label={label} onKeyDown={onKey} className={cx('seg-well relative flex gap-0.5 rounded-[11px] bg-soft p-[3px]', className)}>
+      {options.map((o, i) => (
         <button
           key={o}
+          ref={el => { btns.current[i] = el; }}
+          type="button"
           role="radio"
           aria-checked={o === value}
+          tabIndex={i === current ? 0 : -1}
           onClick={() => onChange(o)}
-          className={cx('relative grid min-h-[38px] min-w-[38px] flex-1 place-items-center rounded-lg px-3 text-sm font-medium transition-colors cursor-pointer', o === value ? 'text-ink' : 'text-mute hover:text-ink')}
+          className={cx('relative grid min-h-[38px] min-w-[38px] flex-1 place-items-center rounded-lg px-3 text-sm font-medium transition-colors cursor-pointer pointer-coarse:min-h-11 pointer-coarse:min-w-11', o === value ? 'text-ink' : 'text-mute hover:text-ink')}
         >
-          {o === value && <motion.span layoutId={`seg-${id}`} transition={t.spring} className="absolute inset-0 rounded-lg bg-panel shadow-[0_1px_3px_#0000001f]" />}
+          {o === value && <motion.span layoutId={`seg-${id}`} transition={t.pill} className="seg-thumb absolute inset-0 rounded-lg bg-panel" />}
           <span className="relative">{render ? render(o) : o}</span>
         </button>
       ))}
@@ -62,14 +83,19 @@ export function Seg<T extends string>({ options, value, onChange, label, id, ren
 }
 
 const CHK_BORDER = { yellow: 'border-[#c9a514]', pink: 'border-[#d9788f]', blue: 'border-[#5d9fd6]', green: 'border-[#6aae48]', orange: 'border-[#e08a3c]' } as const;
-/** The round tick. The tick draws itself in, and un-draws faster. */
+/**
+ * The round tick. Ticking it off draws the tick in, the paper under it gives a tiny hop, and a ring
+ * of ink spreads out from the dot into the fibres. Un-ticking is quicker and plain.
+ */
 export function Check({ done, onToggle, label, color, size = 20 }: { done: boolean; onToggle: () => void; label: string; color?: keyof typeof CHK_BORDER; size?: number }) {
+  const hop = usePaperHop<HTMLButtonElement>();
   return (
     <motion.button
+      ref={hop.ref}
       type="button"
       aria-label={label}
       aria-pressed={done}
-      onClick={onToggle}
+      onClick={() => { if (!done) hop.play(); onToggle(); }}
       whileTap={{ scale: 0.82 }}
       transition={t.spring}
       style={{ width: size, height: size }}
@@ -78,6 +104,8 @@ export function Check({ done, onToggle, label, color, size = 20 }: { done: boole
         done ? 'border-[#3f8f5a] bg-[#3f8f5a]' : color ? CHK_BORDER[color] : 'border-ink/35',
       )}
     >
+      {/* the ink spreading out from the dot (plays only on the press, see usePaperHop) */}
+      <span aria-hidden="true" data-spread className="pointer-events-none absolute -inset-[3px] rounded-full border-2 border-[#3f8f5a] opacity-0" />
       <motion.span initial={false} animate={{ clipPath: done ? 'inset(0 0% 0 0)' : 'inset(0 100% 0 0)' }} transition={done ? { duration: 0.24, delay: 0.05, ease: [0.3, 0, 0.2, 1] } : t.exit} className="grid">
         <CheckIcon width={size * 0.6} height={size * 0.6} />
       </motion.span>
@@ -86,17 +114,40 @@ export function Check({ done, onToggle, label, color, size = 20 }: { done: boole
 }
 
 /**
- * Cards: one recipe everywhere. 16px radius, 20px padding (16px on phones), a hairline edge
- * that keeps the card crisp on the warm ground and in dark mode, and a soft two-layer shadow.
- * `interactive` lifts 2px on hover for cards that are themselves a link or button.
+ * The little hop a piece of paper gives when you tick something on it: up 2px and back, 240ms,
+ * ease-out, nothing springy. Also fades out a `[data-spread]` ink ring inside the element if it has
+ * one. Played from the click (not on mount), and not at all under Reduce Motion.
+ */
+export function usePaperHop<E extends HTMLElement>() {
+  const ref = useRef<E>(null);
+  const still = useReducedMotion();
+  const play = () => {
+    const el = ref.current;
+    if (!el || still || typeof el.animate !== 'function') return;
+    el.animate([{ translate: '0 0' }, { translate: '0 -2px', offset: 0.35 }, { translate: '0 0' }], { duration: 240, easing: 'cubic-bezier(.16,1,.3,1)' });
+    el.querySelector('[data-spread]')?.animate(
+      [{ opacity: 0.5, scale: 0.7 }, { opacity: 0, scale: 1.35 }],
+      { duration: 420, easing: 'cubic-bezier(.16,1,.3,1)', delay: 60 },
+    );
+  };
+  return { ref, play };
+}
+
+/**
+ * Cards: one recipe everywhere, a real sheet of paper. A paper corner (10px, not a pill), 24px of
+ * margin round the writing (20px on phones), grain and fibres in the stock, light catching the
+ * uneven cut of the top edge, a hairline so the sheet stays crisp on the warm desk and in dark mode,
+ * and a desk shadow with the sheet underneath just peeking out (see .card in styles/base.css).
+ * In Night the same sheet becomes liquid glass. `interactive` lifts 2px on hover for cards that are
+ * themselves a link or button.
  */
 export function Card({ className, interactive, ...p }: React.HTMLAttributes<HTMLElement> & { interactive?: boolean }) {
   return (
     <section
       {...p}
       className={cx(
-        'card paper-grain rounded-2xl bg-panel p-5 max-[640px]:p-4 shadow-card ring-1 ring-line/70',
-        interactive && 'transition-[transform,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-card-hover',
+        'card rounded-[10px] bg-panel p-6 max-[640px]:p-5 shadow-card ring-1 ring-line/70',
+        interactive && 'transition-[transform,translate,box-shadow] duration-200 ease-out hover:-translate-y-0.5 hover:shadow-card-hover',
         className,
       )}
     />
@@ -112,7 +163,7 @@ const TONE: Record<Tone, string> = {
 /** A small moulded label on a card's title row: how today is going (Done, Getting there, Not yet). */
 export function StatusChip({ tone, children }: { tone: Tone; children: React.ReactNode }) {
   return (
-    <span className={cx('status-chip inline-flex min-h-6 flex-none items-center gap-1.5 rounded-full px-2.5 text-[11.5px] font-semibold ring-1 shadow-[inset_0_1px_0_#ffffff59]', TONE[tone])}>
+    <span className={cx('status-chip inline-flex min-h-6 flex-none items-center gap-1.5 rounded-full px-2.5 text-[0.8125rem] font-semibold ring-1 shadow-[inset_0_1px_0_#ffffff59]', TONE[tone])}>
       <i aria-hidden className={cx('size-1.5 rounded-full', tone === 'good' ? 'bg-[#3f8f5a]' : tone === 'mid' ? 'bg-[#e9a23b]' : 'bg-mute/50')} />
       {children}
     </span>
@@ -135,15 +186,16 @@ export function CardHeader({ title, meta, children, id, icon: Icon, status, as: 
   const tr = useT();
   if (typeof title === 'string') title = tr(title);
   return (
-    <header className="mb-4 flex min-h-8 flex-wrap items-center gap-x-2.5 gap-y-1.5">
+    <header className="mb-5 flex min-h-8 flex-wrap items-center gap-x-3 gap-y-1.5">
+      {/* the icon is a quiet embossed tile in ink, so the card's one accent is left for its action */}
       {Icon && (
-        <span aria-hidden className="card-ico grid size-8 flex-none place-items-center rounded-[10px] bg-soft text-acc-strong shadow-[inset_0_1px_0_#ffffff80,inset_0_-1px_2px_#0000000f] ring-1 ring-line/80">
+        <span aria-hidden className="card-ico grid size-8 flex-none place-items-center rounded-[8px] bg-soft text-ink/75 shadow-[inset_0_1px_0_#ffffff80,inset_0_-1px_2px_#0000000f] ring-1 ring-line/80">
           <Icon size={16} strokeWidth={2} aria-hidden />
         </span>
       )}
-      <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-        <H id={id} className="m-0 text-[15px] font-semibold tracking-[-0.01em] text-ink">{title}</H>
-        {meta && <span className="text-[13px] text-mute tabular-nums">{meta}</span>}
+      <div className="flex min-w-0 flex-wrap items-baseline gap-x-2.5">
+        <H id={id} className="m-0 font-serif text-[1.1875rem] leading-tight font-semibold tracking-[-0.015em] text-ink">{title}</H>
+        {meta && <span className="text-sm font-normal text-mute tabular-nums">{meta}</span>}
       </div>
       {status && <StatusChip tone={status.tone}>{tr(status.label)}</StatusChip>}
       {children && <div className="ml-auto flex items-center gap-2">{children}</div>}
@@ -191,7 +243,7 @@ export function PageHeader({ title, count, children }: { title: React.ReactNode;
     <div className="mb-5 flex flex-wrap items-center gap-3">
       <h1 className="m-0 mr-auto flex items-center gap-2.5 text-[clamp(24px,3vw,32px)] font-bold leading-[1.1] tracking-[-0.02em]">
         {title}
-        {count != null && <span className="rounded-full bg-soft px-2.5 py-0.5 text-[13px] font-semibold tracking-normal text-mute tabular-nums">{count}</span>}
+        {count != null && <span className="rounded-full bg-soft px-2.5 py-0.5 text-sm font-semibold tracking-normal text-mute tabular-nums">{count}</span>}
       </h1>
       {children}
     </div>
@@ -201,11 +253,11 @@ export function PageHeader({ title, count, children }: { title: React.ReactNode;
 /** Small stat tile: number on top, label under it. */
 export function Stat({ value, label, icon }: { value: React.ReactNode; label: React.ReactNode; icon?: React.ReactNode }) {
   return (
-    <div className="flex min-h-[72px] items-center gap-3 rounded-2xl bg-panel px-4 py-3 shadow-card ring-1 ring-line/70">
+    <div className="flex min-h-[72px] items-center gap-3 rounded-[10px] bg-panel px-4 py-3 shadow-card ring-1 ring-line/70">
       {icon}
       <div className="min-w-0">
         <strong className="block text-lg font-bold leading-tight tabular-nums">{value}</strong>
-        <small className="block truncate text-xs leading-snug text-mute">{label}</small>
+        <small className="block truncate text-sm leading-snug text-mute">{label}</small>
       </div>
     </div>
   );
@@ -222,13 +274,21 @@ export function Pin({ className, color }: { className?: string; color?: string }
       aria-hidden="true"
       style={color ? ({ '--pin': color } as React.CSSProperties) : undefined}
       className={cx(
-        'pin absolute left-1/2 -top-[10px] -ml-[40px] block h-[24px] w-[80px] -rotate-[4deg] mix-blend-multiply shadow-[0_1px_1.5px_#0000002e] dark:mix-blend-normal',
-        // see-through paper tape: fibres, a sheen across it, and the colour of the roll
-        '[background:linear-gradient(180deg,#ffffff40,#fff0_45%,#0000000d),var(--washi),color-mix(in_srgb,var(--pin,var(--acc))_55%,#ffffff40)] [background-size:auto,120px_60px,auto]',
-        '[clip-path:polygon(0_0,4%_12%,0_25%,4%_38%,0_50%,4%_62%,0_75%,4%_88%,0_100%,100%_100%,96%_88%,100%_75%,96%_62%,100%_50%,96%_38%,100%_25%,96%_12%,100%_0)]',
+        // the outer strip carries the shadow the tape throws on the note (a clip-path would cut a box-shadow off);
+        // it multiplies onto the paper, shadow and all, so the tape stays see-through
+        'pin absolute left-1/2 -top-[10px] -ml-[40px] block h-[24px] w-[80px] -rotate-[4deg] drop-shadow-[0_1.5px_1px_#0000002b] mix-blend-multiply dark:mix-blend-normal',
         className,
       )}
-    />
+    >
+      <i
+        className={cx(
+          'absolute inset-0 block',
+          // see-through paper tape: fibres, a sheen across it, the colour of the roll, a crease where it was pressed down
+          '[background:linear-gradient(180deg,#ffffff4d,#fff0_40%,#0000000f),linear-gradient(90deg,#fff0_47%,#ffffff33_50%,#fff0_53%),var(--washi),color-mix(in_srgb,var(--pin,var(--acc))_55%,#ffffff40)] [background-size:auto,auto,120px_60px,auto]',
+          '[clip-path:polygon(0_0,4%_12%,0_25%,4%_38%,0_50%,4%_62%,0_75%,4%_88%,0_100%,100%_100%,96%_88%,100%_75%,96%_62%,100%_50%,96%_38%,100%_25%,96%_12%,100%_0)]',
+        )}
+      />
+    </i>
   );
 }
 

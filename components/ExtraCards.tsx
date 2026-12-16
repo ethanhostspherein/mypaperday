@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useMotionValue, useTransform, animate } from 'motion/react';
 import { ChevronsRight, Flame, Plus, Repeat, Sparkles } from 'lucide-react';
 import { Button, Card, CardHeader, DotNumber, cx, progressStatus } from './ui';
@@ -14,39 +14,63 @@ import {
 
 /* ---------- slide to finish: a recessed track with a knob you push along ---------- */
 
-export function SlideToDone({ label, onDone, className }: { label: string; onDone: () => void; className?: string }) {
+export function SlideToDone({ label, actionLabel = 'Mark today done', onDone, className }: {
+  /** the hint written in the track */
+  label: string;
+  /** what the knob is called to a screen reader */
+  actionLabel?: string;
+  onDone: () => void;
+  className?: string;
+}) {
   const track = useRef<HTMLDivElement>(null);
   const x = useMotionValue(0);
   const [done, setDone] = useState(false);
+  const busy = useRef(false);
+  const dragged = useRef(false);
+  const pending = useRef<(() => void) | null>(null);
   const KNOB = 44;
   const max = () => Math.max(1, (track.current?.clientWidth ?? 200) - KNOB - 6);
   const fill = useTransform(x, v => `${KNOB + 6 + v}px`);
   const hint = useTransform(x, v => 1 - Math.min(1, v / (max() * 0.6)));
 
+  // if the card swaps this out before the pause is over, the log still happens
+  useEffect(() => () => { pending.current?.(); }, []);
+
+  // slide, tap the knob, tap the track, or Enter/Space all finish it
   const finish = () => {
+    if (busy.current) return;
+    busy.current = true;
     setDone(true);
     animate(x, max(), t.quick);
-    onDone();
-    setTimeout(() => { setDone(false); animate(x, 0, t.spring); }, 1400);
+    // a short pause so "Done. Logged." is seen and announced before the card moves on
+    const log = () => { pending.current = null; onDone(); };
+    pending.current = log;
+    setTimeout(() => pending.current === log && log(), 650);
+    setTimeout(() => { busy.current = false; setDone(false); animate(x, 0, t.spring); }, 1400);
   };
 
   return (
-    <div ref={track} className={cx('relative h-[50px] select-none overflow-hidden rounded-full bg-[linear-gradient(180deg,#0000001f,#00000008)] shadow-[inset_0_2px_5px_#00000040,inset_0_-1px_0_#ffffff80] ring-1 ring-line', className)}>
-      <motion.div aria-hidden style={{ width: fill }} className={cx('absolute inset-y-0 left-0 rounded-full', done ? 'bg-[#3f8f5a]' : 'bg-[linear-gradient(90deg,color-mix(in_srgb,var(--gold)_55%,transparent),color-mix(in_srgb,var(--gold)_85%,transparent))]')} />
-      <motion.span style={{ opacity: done ? 0 : hint }} className="pointer-events-none absolute inset-0 grid place-items-center pl-10 text-[13.5px] font-semibold text-mute">
+    <div ref={track}
+      onClick={e => { if (!(e.target as HTMLElement).closest('button')) finish(); }}
+      className={cx('relative h-[50px] cursor-pointer select-none overflow-hidden rounded-full bg-[linear-gradient(180deg,#0000001f,#00000008)] shadow-[inset_0_2px_5px_#00000040,inset_0_-1px_0_#ffffff80] ring-1 ring-line', className)}>
+      <motion.div aria-hidden style={{ width: fill }} className={cx('absolute inset-y-0 left-0 rounded-full', done ? 'bg-[#2f7a48]' : 'bg-[linear-gradient(90deg,color-mix(in_srgb,var(--gold)_55%,transparent),color-mix(in_srgb,var(--gold)_85%,transparent))]')} />
+      <motion.span aria-hidden style={{ opacity: done ? 0 : hint }} className="pointer-events-none absolute inset-0 grid place-items-center pl-10 text-[13.5px] font-semibold text-mute">
         {label}
       </motion.span>
-      {done && <span className="pointer-events-none absolute inset-0 grid place-items-center text-[14px] font-semibold text-white">Done. Logged.</span>}
+      <span role="status" className="pointer-events-none absolute inset-0 grid place-items-center text-[14px] font-semibold text-white">{done ? 'Done. Logged.' : ''}</span>
       <motion.button
         type="button"
-        aria-label={`${label}: done`}
+        aria-label={actionLabel}
         drag="x"
         dragConstraints={track}
         dragElastic={0}
         dragMomentum={false}
         style={{ x }}
+        onPointerDown={() => { dragged.current = false; }}
+        onDragStart={() => { dragged.current = true; }}
         onDragEnd={() => (x.get() > max() * 0.82 ? finish() : animate(x, 0, t.spring))}
-        onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); finish(); } }}
+        // a tap (or Enter/Space) finishes too; the click that ends a drag doesn't count twice
+        onClick={() => { if (dragged.current) { dragged.current = false; return; } finish(); }}
         className="absolute top-[3px] left-[3px] grid size-[44px] cursor-grab touch-none place-items-center rounded-full bg-[radial-gradient(circle_at_35%_30%,#ffffff,#ebe6dd_60%,#cfc8bb)] text-[#5b5145] shadow-[0_3px_6px_-1px_#0006,inset_0_1px_0_#fff,inset_0_-2px_3px_#0000001f] active:cursor-grabbing"
       >
         <ChevronsRight size={20} aria-hidden />
@@ -91,12 +115,14 @@ export function HabitOfWeekCard({ day }: { day: string }) {
       ) : (
         <>
           <p className="m-0 font-hand text-[24px] leading-tight text-ink">{h.text}</p>
-          <div className="mt-3 grid grid-cols-7 gap-1" aria-label="Days done this week">
+          <div className="mt-3 grid grid-cols-7 gap-1 pointer-coarse:gap-x-0" role="group" aria-label="Days done this week">
             {week.map((k, i) => (
-              <div key={k} className="grid justify-items-center gap-0.5">
-                <span className={cx('text-[10.5px] font-semibold', k === day ? 'text-acc-strong' : 'text-mute')}>{DOW[i][0]}</span>
+              <div key={k} className="grid justify-items-center gap-0.5 pointer-coarse:gap-2.5 pointer-coarse:pb-2">
+                <span className={cx('text-[12px] leading-none font-semibold', k === day ? 'text-acc-strong' : 'text-mute')}>{DOW[i][0]}</span>
                 <InkTick done={h.done.includes(k)} label={`${DOW[i]}: ${h.done.includes(k) ? 'done' : 'not done'}`} inert={k > day}
-                  onToggle={k <= day ? () => toggleHabitDay(k) : undefined} />
+                  onToggle={k <= day ? () => toggleHabitDay(k) : undefined}
+                  // a 44px tap area on touch screens (16px box + 14px ring each side)
+                  className="pointer-coarse:before:-inset-[14px]" />
               </div>
             ))}
           </div>
@@ -107,7 +133,7 @@ export function HabitOfWeekCard({ day }: { day: string }) {
                 <Button variant="link" onClick={() => toggleHabitDay(day)}>Undo</Button>
               </div>
             ) : (
-              <SlideToDone label="Slide when it’s done" onDone={() => toggleHabitDay(day)} />
+              <SlideToDone label="Slide or tap when it’s done" actionLabel="Mark today done" onDone={() => toggleHabitDay(day)} />
             )}
           </div>
         </>

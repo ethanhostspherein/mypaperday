@@ -38,7 +38,7 @@ export function CalendarView() {
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)_330px] items-start gap-5 max-[980px]:grid-cols-[minmax(0,1fr)]">
-      <h1 className="sr-only">Calendar</h1>
+      {/* the page title is in PageHeader */}
       <div className="relative" ref={main}>
         <div inert={!!dayOpen}>
           <MonthSheet month={month} setMonth={setMonth} onOpenDay={openDay} />

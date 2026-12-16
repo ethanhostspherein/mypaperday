@@ -7,9 +7,13 @@ import {
 } from 'motion/react';
 import { usePlanner } from './PlannerProvider';
 import { Chip } from './CalendarChip';
-import { CameraIcon, ChevronLeft, ChevronRight } from './Icons';
+import { CameraIcon, ChevronRight } from './Icons';
+import { PageHeader } from './PageHeader';
 import { Pin, cx } from './ui';
+import { MonthTripBands } from './TripBand';
+import { tripsOn, useTrips } from '@/lib/trips';
 import { WeatherSky, useTodaySky } from './WeatherSky';
+import { usePrefs } from '@/lib/prefs';
 import { WeatherIcon } from './DailyBits';
 import { Quote } from 'lucide-react';
 import { useForecast, useHolidays } from '@/lib/daily';
@@ -218,7 +222,17 @@ export function MonthSheet({ month, setMonth, onOpenDay }: { month: Month; setMo
   };
 
   const next = shift(month, 1);
+  // the page's title is the month on show; "Today" comes back to this month
+  const { lang } = usePrefs();
+  const now = new Date();
+  const away = (now.getFullYear() - month.y) * 12 + now.getMonth() - month.m;
+  const heading = new Intl.DateTimeFormat(lang === 'hi' ? 'hi-IN' : 'en-GB', { month: 'long', year: 'numeric' }).format(new Date(month.y, month.m, 1));
   return (
+    <>
+    <PageHeader title={heading} tip="month" stepper={{
+      onPrev: () => go(-1), onNext: () => go(1), prevLabel: 'Previous month', nextLabel: 'Next month',
+      onToday: away ? () => go(away) : undefined,
+    }} />
     <div className="relative pt-4 pb-3.5">
       {/* the spiral: open wire loops through the top of every page */}
       <div className="pointer-events-none absolute top-0 right-[7%] left-[7%] z-[10] flex justify-between" aria-hidden="true">
@@ -268,6 +282,7 @@ export function MonthSheet({ month, setMonth, onOpenDay }: { month: Month; setMo
         <div className="wood h-3.5 rounded-b-[6px] shadow-[0_10px_14px_-6px_#2a1a0a99,0_2px_3px_#0004]" />
       </div>
     </div>
+    </>
   );
 }
 
@@ -342,7 +357,7 @@ const SCRIM = {
   dark: "after:[background:linear-gradient(#0000_55%,#0b141c55)]",
   light: "after:[background:linear-gradient(#0000_50%,#0b141c66)]",
 };
-const CREDIT = 'text-[11px] text-[#ffffffd0] no-underline [text-shadow:0_1px_4px_#0009] hover:text-white hover:underline';
+const CREDIT = 'text-[12px] text-[#ffffffd0] no-underline [text-shadow:0_1px_4px_#0009] hover:text-white hover:underline';
 
 function Sheet({ month, role, go, onOpenDay, arrival, shade, lift, turnable, onBarHover }: {
   month: Month; role: 'current' | 'under' | 'falling'; go?: (n: number) => void; onOpenDay?: (cell: HTMLElement) => void;
@@ -359,6 +374,7 @@ function Sheet({ month, role, go, onOpenDay, arrival, shade, lift, turnable, onB
   const { on: holidaysOn } = useHolidays(month.m === 11 ? [month.y, month.y + 1] : [month.y]);
   const journal = useJournal();
   const countdowns = useCountdowns();
+  const trips = useTrips();
   const inert = !live;
   const { y, m } = month;
   // how this page arrived is fixed when it mounts (a page lifted off it later doesn't replay it)
@@ -453,15 +469,9 @@ function Sheet({ month, role, go, onOpenDay, arrival, shade, lift, turnable, onB
             )}
           </span>
         </div>
-        <div className="absolute top-[30px] right-[18px] z-[2] flex max-[640px]:top-[24px] max-[640px]:right-3">
-          {go && (
-            <div className="ml-auto flex gap-1.5">
-              <NavBtn onClick={() => go(-1)} label="Previous month"><ChevronLeft width={20} height={20} /></NavBtn>
-              <NavBtn onClick={() => go(1)} label="Next month"><ChevronRight width={20} height={20} /></NavBtn>
-            </div>
-          )}
-        </div>
-        <div className="absolute right-2.5 bottom-[7px] z-[2] flex items-center gap-1.5 max-[640px]:top-3 max-[640px]:right-auto max-[640px]:left-3 max-[640px]:bottom-auto">
+        {/* the month buttons live in the page title (PageHeader) */}
+        {/* on phones this sits top left, and wraps rather than running off the photo */}
+        <div className="absolute right-2.5 bottom-[7px] z-[2] flex items-center gap-1.5 max-[640px]:top-3 max-[640px]:right-auto max-[640px]:left-3 max-[640px]:bottom-auto max-[640px]:max-w-[calc(100%-24px)] max-[640px]:flex-wrap">
           {photo.by && (
             <a className={CREDIT} href="https://unsplash.com/?utm_source=mypaperday&utm_medium=referral" target="_blank" rel="noopener noreferrer" tabIndex={inert ? -1 : undefined}>
               Photo: {photo.by} · Unsplash
@@ -485,6 +495,7 @@ function Sheet({ month, role, go, onOpenDay, arrival, shade, lift, turnable, onB
       </div>
       {/* The grid is the same height every month (six rows' worth); a 4- or 5-week month gets taller
           days, so tearing or re-hanging a page never changes its size. */}
+      <div className="relative">
       <div
         className="grid h-[588px] border-t border-line max-[640px]:h-[360px]"
         style={{ gridTemplateRows: `repeat(${weeks}, minmax(0, 1fr))` }}
@@ -533,6 +544,8 @@ function Sheet({ month, role, go, onOpenDay, arrival, shade, lift, turnable, onB
                     edge,
                     isSel && 'bg-soft shadow-[inset_0_0_0_2px_color-mix(in_srgb,var(--acc)_45%,transparent)]',
                     // public holidays: a faint coral wash, as an image so hover and selection colours still apply
+                    // a trip's tape lies along the foot of the day: keep the chips clear of it
+                    tripsOn(trips, k).length > 0 && 'pb-[26px] max-[640px]:pb-[22px]',
                     hol?.public && '[background-image:linear-gradient(color-mix(in_srgb,var(--acc)_7%,transparent),color-mix(in_srgb,var(--acc)_7%,transparent))]',
                   )}
                   aria-label={[
@@ -588,6 +601,9 @@ function Sheet({ month, role, go, onOpenDay, arrival, shade, lift, turnable, onB
           </div>
         ))}
       </div>
+      {/* trips: washi tape across their days, linked to the trip (an overlay; the grid keeps its size) */}
+      <MonthTripBands y={y} m={m} lead={lead} weeks={weeks} days={days} inert={inert} />
+      </div>
 
       {/* the lift bar: take hold of the page's foot and lift it up over the spiral, or just press */}
       {(live || role === 'under') && (
@@ -633,19 +649,6 @@ function Coil() {
       <path d="M5 3C9 -1 13 6 12 16S8 31 4 29" fill="none" stroke="url(#coil-steel)" strokeWidth="2.8" strokeLinecap="round" />
       <path d="M6.4 2.6C9 1.5 11.2 5 11 11" fill="none" stroke="#fff" strokeOpacity=".7" strokeWidth=".9" strokeLinecap="round" />
     </svg>
-  );
-}
-
-function NavBtn({ onClick, label, children }: { onClick: () => void; label: string; children: React.ReactNode }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={label}
-      className="grid size-11 cursor-pointer place-items-center rounded-full border-0 bg-[#ffffffe0] text-[#1d2731] shadow-[0_2px_8px_#0002] [text-shadow:none] transition-[transform,background-color] duration-150 ease-out hover:bg-white active:scale-[.96] active:duration-[60ms] motion-reduce:active:scale-100"
-    >
-      {children}
-    </button>
   );
 }
 

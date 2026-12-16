@@ -5,8 +5,9 @@ import { AnimatePresence, motion } from 'motion/react';
 import { X, Sticker as StickerIcon } from 'lucide-react';
 import { usePlanner } from './PlannerProvider';
 import { JournalLine } from './DailyBits';
-import { ChevronLeft, ChevronRight, ShareIcon } from './Icons';
-import { Button, Card, CardHeader, PageHeader, cx } from './ui';
+import { ShareIcon } from './Icons';
+import { Button, Card, CardHeader, cx } from './ui';
+import { PageHeader } from './PageHeader';
 import { Sticker, STICKER_LIST } from './Stickers';
 import { InkStamp, StampsCard, useStamps } from './Stamps';
 import { YearPixels } from './YearPixels';
@@ -21,6 +22,7 @@ import { addDays, dateKey, dowIndex, MONTHS, parseKey, WEEKDAYS } from '@/lib/da
 import { makeStory } from '@/lib/story';
 import { t } from '@/lib/motion';
 import { useDayName, useT } from '@/lib/i18n';
+import { useDialog } from '@/lib/useDialog';
 
 const MOOD_STAMP_INK = { 1: '#24489b', 2: '#24489b', 3: '#7a4a1e', 4: '#2d6a3e', 5: '#b3261e' } as const;
 
@@ -31,8 +33,10 @@ export function JournalView() {
   const [story, setStory] = useState<{ url: string; blob: Blob } | null>(null);
   const [making, setMaking] = useState(false);
   const page = useRef<HTMLDivElement>(null);
+  const shareBtn = useRef<HTMLButtonElement>(null);
   const data = useStoryData(shown);
   const tr = useT();
+  const dayName = useDayName();
 
   const go = (n: number) => setDay(dateKey(addDays(parseKey(shown), n)));
 
@@ -49,13 +53,11 @@ export function JournalView() {
 
   return (
     <main className="mx-auto max-w-[1320px] px-5 py-6 max-[640px]:px-3 max-[640px]:py-4">
-      <PageHeader title="Journal">
-        <div className="flex items-center gap-1">
-          <Button variant="icon" aria-label="Previous day" onClick={() => go(-1)}><ChevronLeft /></Button>
-          <Button variant="ghost" disabled={shown === today} onClick={() => setDay('')}>{tr('Today')}</Button>
-          <Button variant="icon" aria-label="Next day" disabled={shown >= today} onClick={() => go(1)}><ChevronRight /></Button>
-        </div>
-        <Button variant="primary" onClick={share} disabled={making}>
+      <PageHeader title="Journal" tip="journal" stepper={{
+        label: dayName(d), onPrev: () => go(-1), onNext: () => go(1), prevLabel: 'Previous day', nextLabel: 'Next day',
+        nextDisabled: shown >= today, onToday: shown === today ? undefined : () => setDay(''),
+      }}>
+        <Button ref={shareBtn} variant="primary" onClick={share} disabled={making}>
           <ShareIcon width={16} height={16} />{making ? '…' : tr('Share as Story')}
         </Button>
       </PageHeader>
@@ -76,7 +78,7 @@ export function JournalView() {
         </div>
       </div>
 
-      <AnimatePresence>{story && <StoryDialog story={story} day={shown} onClose={() => { URL.revokeObjectURL(story.url); setStory(null); }} />}</AnimatePresence>
+      <AnimatePresence>{story && <StoryDialog story={story} day={shown} returnTo={() => shareBtn.current} onClose={() => { URL.revokeObjectURL(story.url); setStory(null); }} />}</AnimatePresence>
     </main>
   );
 }
@@ -245,7 +247,7 @@ function StickerSheet({ day }: { day: string }) {
                 disabled={full}
                 whileHover={{ y: -3, rotate: -4 }}
                 whileTap={{ scale: 0.92 }}
-                transition={t.base}
+                transition={{ type: 'spring', duration: 0.3, bounce: 0 }}
                 onClick={() => addSticker(day, s.id)}
                 className="grid cursor-pointer place-items-center rounded-xl border-0 bg-transparent p-1 disabled:cursor-not-allowed disabled:opacity-50"
               >
@@ -261,15 +263,13 @@ function StickerSheet({ day }: { day: string }) {
 
 /* ---------- the story preview ---------- */
 
-function StoryDialog({ story, day, onClose }: { story: { url: string; blob: Blob }; day: string; onClose: () => void }) {
+function StoryDialog({ story, day, onClose, returnTo }: { story: { url: string; blob: Blob }; day: string; onClose: () => void; returnTo: () => HTMLElement | null }) {
+  const box = useRef<HTMLDivElement>(null);
   const [canShare, setCanShare] = useState(false);
   const file = new File([story.blob], `mypaperday-${day}.png`, { type: 'image/png' });
   useEffect(() => { setCanShare(!!navigator.canShare?.({ files: [file] })); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    addEventListener('keydown', k);
-    return () => removeEventListener('keydown', k);
-  }, [onClose]);
+  // focus, Tab, Esc, the page behind made inert; focus goes back to the Share button
+  useDialog(box, { onClose, returnFocus: returnTo });
 
   return (
     <motion.div
@@ -278,7 +278,7 @@ function StoryDialog({ story, day, onClose }: { story: { url: string; blob: Blob
       onClick={e => { if (e.target === e.currentTarget) onClose(); }}
     >
       <motion.div
-        role="dialog" aria-modal="true" aria-label="Share as Story"
+        ref={box} role="dialog" aria-modal="true" aria-label="Share as Story"
         className="grid max-h-full gap-3 rounded-2xl bg-panel p-4 shadow-card"
         initial={{ y: 16, scale: 0.97 }} animate={{ y: 0, scale: 1, transition: t.base }} exit={{ y: 8, opacity: 0 }}
       >

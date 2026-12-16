@@ -12,6 +12,7 @@ import { MONTHS, WEEKDAYS, dowIndex, parseKey } from '@/lib/dates';
 import { ease, slap, t } from '@/lib/motion';
 import { useForecast, useHolidays } from '@/lib/daily';
 import { wmo } from '@/lib/wmo';
+import { useDialog } from '@/lib/useDialog';
 
 // struck-through text draws a line left to right instead of snapping
 const EASE_OUT = 'easeOut' as const;
@@ -27,16 +28,12 @@ export function DayCard({ origin, onClose }: { origin: { x: number; y: number };
   const { selected, today, notesOn, priorityOn, setPriority, fresh, addNote, toggleNote, openEditor } = usePlanner();
   const self = useRef<HTMLDivElement>(null);
   const firstField = useRef<HTMLInputElement>(null);
-  const returnTo = useRef<Element | null>(null);
   // the hanging swing plays when the card opens, not when a different note is pinned to the front
   const opening = useRef(true);
   useEffect(() => { opening.current = false; }, []);
-  useEffect(() => {
-    returnTo.current = document.activeElement;
-    // ready to type on desktop; on touch, don't throw the keyboard up uninvited
-    if (matchMedia('(pointer: fine)').matches) firstField.current?.focus({ preventScroll: true });
-    return () => { (returnTo.current as HTMLElement | null)?.focus?.({ preventScroll: true }); };
-  }, []);
+  // focus, Tab, Esc (top layer only), the page behind made inert, focus handed back on close.
+  // Ready to type on desktop; on touch the close button takes focus, so no keyboard jumps up uninvited.
+  useDialog(self, { onClose, initialFocus: () => (matchMedia('(pointer: fine)').matches ? firstField.current : null) });
   const [text, setText] = useState('');
   const [time, setTime] = useState('');
   const [color, setColor] = useState<Color>('yellow');
@@ -49,17 +46,6 @@ export function DayCard({ origin, onClose }: { origin: { x: number; y: number };
   const w = useForecast().on(selected);
   const sky = w ? wmo(w.code) : null;
   const hols = useHolidays([d.getFullYear()]).on(selected);
-
-  useEffect(() => {
-    // Escape closes only the top layer: the note editor handles its own first.
-    const k = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented) return;
-      const above = [...document.querySelectorAll('.modal, [aria-modal="true"]')].some(el => el !== self.current);
-      if (!above) onClose();
-    };
-    document.addEventListener('keydown', k);
-    return () => document.removeEventListener('keydown', k);
-  }, [onClose]);
 
   const add = (e: React.FormEvent) => {
     e.preventDefault();

@@ -7,6 +7,8 @@
   --panel: light-dark(#fffdf8, #221e18);
   --paper: light-dark(#fffdf8, #27221b);
   --ink: light-dark(#2a2620, #f3ece0);
+  /* text on an ink-filled button: always opaque, so it never shows the glass behind */
+  --on-ink: light-dark(#fffdf8, #221e18);
   --mute: light-dark(#6a6155, #a99f90);
   --line: light-dark(#e2d8c7, #3a332a);
   --soft: light-dark(#f6efe3, #2d2820);
@@ -29,6 +31,15 @@
   --hand: var(--font-kalam), 'Segoe Print', cursive;
   /* handwriting ink for ticks and pen marks outside the diary (the diary sets its own) */
   --hand-ink: light-dark(#1f2b4d, #dfe5f6);
+  /* paper physics: the light catching a sheet's cut edge, the sheet peeking out under it, and the
+     shadow a sheet throws on the desk (corner lifted a touch towards the bottom right) */
+  --edge-hi: light-dark(#ffffffe6, #ffffff1c);
+  --sheet-under: light-dark(#f1e9db, #1c1813);
+  --sheet-shadow: light-dark(#3c2d19, #000);
+  /* the spacing scale cards and their rows use: 4 · 8 · 12 · 16 · 24 · 32 */
+  --space-card: 24px;
+  /* fainter paper fibres for white sheets (the kraft --fibres is far too strong on a card) */
+  --paper-fibres: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27300%27%20height%3D%27300%27%3E%3Cfilter%20id%3D%27f%27%3E%3CfeTurbulence%20type%3D%27fractalNoise%27%20baseFrequency%3D%27.018%20.42%27%20numOctaves%3D%272%27%20seed%3D%2711%27%20stitchTiles%3D%27stitch%27%2F%3E%3CfeColorMatrix%20values%3D%270%200%200%200%20.32%200%200%200%200%20.24%200%200%200%200%20.14%200%200%200%20.075%200%27%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D%27100%25%27%20height%3D%27100%25%27%20filter%3D%27url(%23f)%27%2F%3E%3C%2Fsvg%3E");
   /* real-material textures (generated noise, no image files): paper grain, kraft fibres and specks, wood grain, tape fibres */
   --grain: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27240%27%20height%3D%27240%27%3E%3Cfilter%20id%3D%27n%27%3E%3CfeTurbulence%20type%3D%27fractalNoise%27%20baseFrequency%3D%27.85%27%20numOctaves%3D%273%27%20stitchTiles%3D%27stitch%27%2F%3E%3CfeColorMatrix%20values%3D%270%200%200%200%20.35%200%200%200%200%20.28%200%200%200%200%20.2%200%200%200%20.09%200%27%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D%27100%25%27%20height%3D%27100%25%27%20filter%3D%27url(%23n)%27%2F%3E%3C%2Fsvg%3E");
   --fibres: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27240%27%20height%3D%27240%27%3E%3Cfilter%20id%3D%27f%27%3E%3CfeTurbulence%20type%3D%27fractalNoise%27%20baseFrequency%3D%27.012%20.32%27%20numOctaves%3D%273%27%20seed%3D%274%27%20stitchTiles%3D%27stitch%27%2F%3E%3CfeColorMatrix%20values%3D%270%200%200%200%20.3%200%200%200%200%20.2%200%200%200%200%20.1%200%200%200%20.22%200%27%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D%27100%25%27%20height%3D%27100%25%27%20filter%3D%27url(%23f)%27%2F%3E%3C%2Fsvg%3E");
@@ -43,17 +54,29 @@
 
 * { min-width: 0; }
 html { -webkit-text-size-adjust: 100%; scrollbar-color: color-mix(in srgb, var(--mute) 50%, transparent) transparent; }
-body { background-color: var(--bg); background-image: var(--grain); background-size: 240px 240px; color: var(--ink); font: 15px/1.5 var(--font-figtree), system-ui, sans-serif; overflow-x: clip; min-height: 100dvh; }
+/* Settings › Larger text: scales every rem-based size */
+html.text-lg-ui { font-size: 112.5%; }
+body { background-color: var(--bg); background-image: var(--grain); background-size: 240px 240px; color: var(--ink); font: 1rem/1.5 var(--font-figtree), system-ui, sans-serif; overflow-x: clip; min-height: 100dvh; }
 ::selection { background: color-mix(in srgb, var(--acc) 28%, transparent); color: inherit; }
 input, textarea { caret-color: var(--acc-strong); }
 button:not(:disabled), [role='button'] { cursor: pointer; }
+/* a tap shows the control's own pressed state, not the browser's grey flash */
+a, button, [role='button'], summary { -webkit-tap-highlight-color: transparent; }
 :focus-visible { outline: 3px solid var(--acc); outline-offset: 2px; border-radius: 6px; }
 h1, h2, h3 { letter-spacing: -0.01em; text-wrap: balance; font-family: var(--font-fraunces), Georgia, serif; }
 
 /* the page column; the week widens it from inside (no utility can style an ancestor) */
 main { max-width: 1320px; margin: auto; padding: 22px 20px 56px; }
 main:has([data-week]) { max-width: 1680px; }
-@media (max-width: 640px) { main { padding: 16px 16px 48px; } }
+/* the skip link lands here (tabindex -1): no ring round the whole page */
+#main:focus { outline: none; }
+/* phones: the tab bar floats at the foot of the screen (components/Header.tsx), so the page ends
+   above it. --nav-bar-space is how much it covers, for anything else fixed to the bottom. */
+:root { --nav-bar-space: 0px; }
+@media (max-width: 640px) {
+  :root { --nav-bar-space: calc(80px + max(8px, env(safe-area-inset-bottom))); }
+  main { padding: 16px 16px calc(var(--nav-bar-space) + 28px); }
+}
 }
 
 @layer components {
@@ -97,6 +120,76 @@ main:has([data-week]) { max-width: 1680px; }
     repeating-linear-gradient(transparent 0 31px, #8fb0d3 31px 32px),
     var(--grain);
   background-size: auto, auto, 240px 240px;
+}
+
+/* ---- the sheet of paper every card is (components/ui.tsx Card) ----
+   Grain and long fibres in the stock, light catching the top cut edge unevenly (a guillotine never
+   cuts perfectly), and a soft desk shadow (components/ui.tsx sets it via shadow-card) with the
+   sheet under it just peeking out. */
+.card {
+  background-image:
+    linear-gradient(90deg, #fff0 2%, var(--edge-hi) 14%, color-mix(in srgb, var(--edge-hi) 45%, transparent) 37%, var(--edge-hi) 58%, color-mix(in srgb, var(--edge-hi) 30%, transparent) 81%, #fff0 97%),
+    var(--paper-fibres), var(--grain);
+  background-size: 100% 1px, 300px 300px, 240px 240px;
+  background-repeat: no-repeat, repeat, repeat;
+}
+.card .card { box-shadow: none; animation: none; }
+/* cards arrive like sheets laid down: a quick fade-rise, staggered by --rise-i (set by Masonry), capped
+   at 6 steps of 25ms. Only on the first load: once the page has arrived (html[data-arrived], set by
+   Header.tsx) a tab switch shows its cards at once, since that happens all day.
+   `backwards` only, so once landed no transform is left to trap a card's fixed dialogs. */
+@keyframes card-rise { from { opacity: 0; translate: 0 10px; } }
+.card { animation: card-rise .28s cubic-bezier(.16, 1, .3, 1) backwards; animation-delay: calc(min(var(--rise-i, 0), 6) * 25ms); }
+html[data-arrived] main .card { animation: none; }
+
+/* ---- buttons: an inked stamp pad (primary, dark) and a pressed paper tab (ghost, icon) ----
+   At rest they stand a hair proud of the page; pressed, the edge shadow collapses and the button
+   sinks 1px (ui.tsx adds the slight scale). */
+.btn-ink {
+  background-image: linear-gradient(180deg, #ffffff26, #fff0 55%, #00000014);
+  box-shadow: inset 0 1px 0 #ffffff47, inset 0 -1px 0 #0000002e, 0 1px 0 color-mix(in srgb, currentColor 10%, #00000038), 0 5px 12px -7px #0000008c;
+}
+.btn-paper {
+  background-image: linear-gradient(180deg, color-mix(in srgb, var(--edge-hi) 55%, transparent), transparent 60%);
+  box-shadow: inset 0 1px 0 var(--edge-hi), 0 1px 0 #0000000f, 0 2px 4px -2px #00000024;
+}
+.btn-ink:active:not(:disabled), .btn-paper:active:not(:disabled) {
+  translate: 0 1px;
+  box-shadow: inset 0 1px 3px #00000033, inset 0 0 0 #0000, 0 0 0 #0000, 0 0 0 #0000;
+}
+
+/* ---- segmented control (ui.tsx Seg): a recessed well with a raised index-card tab sliding in it ---- */
+.seg-well { box-shadow: inset 0 1px 2px #0000001c, inset 0 0 0 1px color-mix(in srgb, var(--line) 70%, transparent), 0 1px 0 var(--edge-hi); }
+.seg-thumb {
+  background-image: linear-gradient(180deg, var(--edge-hi), transparent 70%), var(--grain);
+  background-size: auto, 240px 240px;
+  box-shadow: inset 0 1px 0 var(--edge-hi), 0 1px 1px #00000024, 0 3px 6px -3px #0000002e;
+}
+
+/* ---- the paper slip a toast is printed on (components/ShellToast.tsx): torn top and bottom ---- */
+.slip {
+  background-color: #fffdf8;
+  background-image: linear-gradient(180deg, #fff0 60%, #0000000a), var(--paper-fibres), var(--grain);
+  background-size: auto, 300px 300px, 240px 240px;
+  -webkit-mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 7px 100%,
+                conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) 50% / 7px 100%;
+  -webkit-mask-composite: source-in;
+  mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / 7px 100% intersect,
+        conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) 50% / 7px 100%;
+}
+
+/* ---- ink: a stamp coming down, and the ink spreading into the fibres under it ---- */
+@keyframes stamp-press {
+  0% { opacity: 0; scale: 1.28; }
+  55% { opacity: .95; scale: 1; }
+  100% { opacity: 1; scale: 1; }
+}
+@keyframes ink-spread { 0% { opacity: .38; scale: .82; } 100% { opacity: 0; scale: 1.12; } }
+.stamp-press { animation: stamp-press .3s cubic-bezier(.2, 0, 0, 1) backwards; }
+.stamp-press .ink-spread { transform-box: fill-box; transform-origin: center; animation: ink-spread .55s cubic-bezier(.16, 1, .3, 1) backwards; animation-delay: inherit; }
+@media (prefers-reduced-motion: reduce) {
+  .card, .stamp-press, .stamp-press .ink-spread { animation: none; }
+  .btn-ink:active:not(:disabled), .btn-paper:active:not(:disabled) { translate: none; }
 }
 }
 
@@ -191,7 +284,7 @@ main:has([data-week]) { max-width: 1680px; }
   backface-visibility: hidden;
 }
 .pillbox-letter { font: 800 15px/1 var(--font-figtree, system-ui); color: color-mix(in srgb, var(--lid) 55%, #000); text-shadow: 0 1px 0 #ffffff80; opacity: .75; }
-.pillbox-label { font-size: 10.5px; font-weight: 600; color: #6a6155; text-align: center; }
+.pillbox-label { font-size: 12px; font-weight: 600; color: #6a6155; text-align: center; }
 .pillbox-cell.is-today .pillbox-label { color: #1f5a63; font-weight: 800; }
 .pillbox-cell.is-picked .pillbox-tray { outline: 2px solid #1f5a63; outline-offset: 1px; }
 .pillbox-cell:focus-visible { outline: 2px solid #1f5a63; outline-offset: 3px; border-radius: 10px; }
@@ -207,7 +300,8 @@ main:has([data-week]) { max-width: 1680px; }
   --panel: rgb(46 33 82 / .5);
   --paper: rgb(50 36 88 / .55);
   --ink: #f5f0ff;
-  --mute: #b9acd8;
+  --mute: #cbc0e6;
+  --on-ink: #1c1036;
   --line: rgb(255 255 255 / .13);
   --soft: rgb(255 255 255 / .075);
   --acc: #b893ff;
@@ -219,35 +313,156 @@ main:has([data-week]) { max-width: 1680px; }
   --cover: #3d2b70;
   --hand-ink: #e9e2ff;
 }
-:root[data-scheme='night'] body {
+/* the ground colour sits on the canvas; body stays clear so the light layer below shows through */
+:root[data-scheme='night'] { background: #0d0819; --edge-hi: rgb(255 255 255 / .3); }
+:root[data-scheme='night'] body { background: transparent; }
+/* the light behind the glass, on a fixed layer: scrolling never repaints it
+   (background-attachment: fixed repainted the whole page on every scroll). Deep violet from the top
+   left, rose from the right, a cold cyan pool low left and indigo at the foot; grain on top so the
+   long gradients never band. */
+:root[data-scheme='night'] body::before {
+  content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
   background:
-    radial-gradient(55% 45% at 12% -5%, #7b4ce07a, transparent 70%),
-    radial-gradient(45% 40% at 100% 18%, #d0609f55, transparent 70%),
-    radial-gradient(60% 50% at 40% 105%, #4232a080, transparent 70%),
-    linear-gradient(180deg, #1b1236, #0f0a1e 70%);
-  background-attachment: fixed;
+    var(--grain),
+    radial-gradient(48% 42% at 8% -6%, #8a52ffa6, transparent 72%),
+    radial-gradient(38% 36% at 102% 14%, #ff5fb070, transparent 72%),
+    radial-gradient(34% 30% at -4% 72%, #2fb8d838, transparent 70%),
+    radial-gradient(60% 48% at 48% 108%, #4b34c494, transparent 72%),
+    radial-gradient(30% 26% at 70% 52%, #7c3fd424, transparent 70%),
+    linear-gradient(180deg, #1d1240, #100a22 62%, #0b0717);
+  background-size: 240px 240px, auto, auto, auto, auto, auto, auto;
 }
 :root[data-scheme='night'] .paper-grain { background-image: none; }
-/* frost only the outer surfaces: glass inside glass renders grey */
+
+/* ---- liquid glass ----
+   Frost only the outer surfaces (glass inside glass renders grey); at most 16px of blur, the rest is
+   layered light: a specular bloom on the top-left corner, a sheen that follows the pointer
+   (--mx / --my, set by components/GlassSheen.tsx on the card under it), the body tint, then in the
+   shadows a bright rim at the top-left, a faint cyan/rose split along the edges (glass bends colours
+   a little), a refraction band just inside the edge, and a soft inner shadow at the foot. */
 :root[data-scheme='night'] .card,
 :root[data-scheme='night'] .bg-paper.rounded-2xl,
 :root[data-scheme='night'] [role='dialog'].bg-panel,
-:root[data-scheme='night'] [role='menu'].bg-panel { -webkit-backdrop-filter: blur(22px) saturate(1.5); backdrop-filter: blur(22px) saturate(1.5); }
+:root[data-scheme='night'] [role='menu'].bg-panel { -webkit-backdrop-filter: blur(16px) saturate(1.5); backdrop-filter: blur(16px) saturate(1.5); }
 :root[data-scheme='night'] .card .card { -webkit-backdrop-filter: none; backdrop-filter: none; }
 :root[data-scheme='night'] .card,
 :root[data-scheme='night'] .bg-paper.rounded-2xl {
   background:
-    linear-gradient(155deg, rgb(255 255 255 / .14), rgb(255 255 255 / .045) 38%, rgb(255 255 255 / .015) 70%, rgb(255 255 255 / .06)),
-    rgb(38 27 70 / .46);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / .26), inset 0 0 0 1px rgb(255 255 255 / .09), inset 0 -1px 0 rgb(0 0 0 / .25), 0 24px 60px -28px #05010fcc;
+    radial-gradient(380px circle at var(--mx, -400px) var(--my, -400px), rgb(255 255 255 / .085), transparent 62%),
+    radial-gradient(120% 70% at 0% 0%, rgb(255 255 255 / .15), rgb(255 255 255 / .03) 42%, transparent 62%),
+    linear-gradient(160deg, transparent 55%, rgb(190 150 255 / .05) 85%, rgb(255 255 255 / .05)),
+    rgb(36 25 68 / .5);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / .34),
+    inset 1px 0 0 rgb(255 255 255 / .14),
+    inset 0 0 0 1px rgb(255 255 255 / .08),
+    inset 2px 2px 0 -1px rgb(140 225 255 / .16),
+    inset -2px -2px 0 -1px rgb(255 140 210 / .14),
+    inset 0 0 18px 2px rgb(200 170 255 / .07),
+    inset 0 -14px 26px -18px rgb(5 0 20 / .55),
+    0 1px 1px rgb(5 1 15 / .3),
+    0 26px 60px -30px #05010fe6;
 }
+:root[data-scheme='night'] .card .card { background: rgb(255 255 255 / .05); box-shadow: inset 0 1px 0 rgb(255 255 255 / .14), inset 0 0 0 1px rgb(255 255 255 / .06); }
 /* dialogs and menus: thicker glass, so text behind never shows through */
 :root[data-scheme='night'] [role='dialog'].bg-panel,
-:root[data-scheme='night'] [role='menu'].bg-panel { background: linear-gradient(160deg, rgb(255 255 255 / .08), transparent 40%), rgb(31 22 58 / .97); }
+:root[data-scheme='night'] [role='menu'].bg-panel {
+  background: radial-gradient(120% 60% at 0% 0%, rgb(255 255 255 / .1), transparent 50%), rgb(31 22 58 / .97);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .28), inset 0 0 0 1px rgb(255 255 255 / .08), 0 30px 80px -30px #000;
+}
 :root[data-scheme='night'] select option { background: #24193f; color: #f5f0ff; }
 :root[data-scheme='night'] .card-ico { background: linear-gradient(160deg, rgb(255 255 255 / .2), rgb(255 255 255 / .05)); box-shadow: inset 0 1px 0 rgb(255 255 255 / .35); }
 :root[data-scheme='night'] .status-chip { box-shadow: inset 0 1px 0 rgb(255 255 255 / .18); }
 :root[data-scheme='night'] .dot-number .lit { filter: drop-shadow(0 0 2px currentColor); }
 :root[data-scheme='night'] .pillbox { background: linear-gradient(180deg, #e9e5dc, #cbc5b9); }
+/* ink multiplied onto dark glass vanishes: on glass the stamps glow through instead */
+:root[data-scheme='night'] .stamp-ink:not(.ruled *) { mix-blend-mode: screen !important; filter: brightness(1.6) saturate(.9); }
 :root[data-scheme='night'] .graph-paper,
 :root[data-scheme='night'] .ruled { filter: brightness(.9); }
+
+/* glass controls: buttons are clear glass beads, the segmented well is a channel cut into the pane */
+:root[data-scheme='night'] .btn-paper {
+  background: linear-gradient(180deg, rgb(255 255 255 / .14), rgb(255 255 255 / .04));
+  border-color: rgb(255 255 255 / .12);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .3), inset 0 -1px 0 rgb(0 0 0 / .2), 0 6px 14px -8px #05010fcc;
+}
+:root[data-scheme='night'] .btn-paper:hover:not(:disabled) { background: linear-gradient(180deg, rgb(255 255 255 / .2), rgb(255 255 255 / .07)); }
+:root[data-scheme='night'] .btn-ink { box-shadow: inset 0 1px 0 rgb(255 255 255 / .6), inset 0 -2px 4px rgb(60 20 120 / .3), 0 0 0 1px rgb(255 255 255 / .1), 0 8px 22px -8px rgb(184 147 255 / .55); }
+:root[data-scheme='night'] .btn-ink:active:not(:disabled),
+:root[data-scheme='night'] .btn-paper:active:not(:disabled) { box-shadow: inset 0 2px 5px rgb(0 0 0 / .35), 0 0 0 #0000, 0 0 0 #0000, 0 0 0 #0000; }
+:root[data-scheme='night'] .seg-well { background: rgb(8 3 22 / .32); box-shadow: inset 0 1px 3px rgb(0 0 0 / .45), inset 0 -1px 0 rgb(255 255 255 / .07); }
+:root[data-scheme='night'] .seg-thumb {
+  background: linear-gradient(180deg, rgb(255 255 255 / .22), rgb(255 255 255 / .08));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .42), inset 0 0 0 1px rgb(255 255 255 / .1), 0 4px 12px -4px rgb(0 0 0 / .6);
+}
+
+/* the header floats: a lozenge of glass a little below the top edge, the light moving under it */
+:root[data-scheme='night'] .app-header { background: transparent; border-color: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; padding: 10px 14px 0; }
+:root[data-scheme='night'] .app-bar {
+  max-width: 1296px; border-radius: 20px;
+  background:
+    radial-gradient(380px circle at var(--mx, -400px) var(--my, -400px), rgb(255 255 255 / .08), transparent 62%),
+    linear-gradient(180deg, rgb(255 255 255 / .12), rgb(255 255 255 / .03)),
+    rgb(30 20 58 / .6);
+  -webkit-backdrop-filter: blur(16px) saturate(1.6); backdrop-filter: blur(16px) saturate(1.6);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .32), inset 0 0 0 1px rgb(255 255 255 / .09), inset 2px 2px 0 -1px rgb(140 225 255 / .14), inset -2px -2px 0 -1px rgb(255 140 210 / .12), 0 18px 40px -22px #05010f;
+}
+@media (max-width: 640px) { :root[data-scheme='night'] .app-header { padding: 6px 5px 0; } :root[data-scheme='night'] .app-bar { border-radius: 16px; } }
+:root[data-scheme='night'] .nav-well { background: rgb(8 3 22 / .3); box-shadow: inset 0 1px 3px rgb(0 0 0 / .4), inset 0 -1px 0 rgb(255 255 255 / .06); }
+:root[data-scheme='night'] .nav-pill { background: linear-gradient(180deg, #d9c4ff, #b893ff); box-shadow: inset 0 1px 0 rgb(255 255 255 / .7), 0 6px 18px -6px rgb(184 147 255 / .7); }
+/* focus on glass: a thin white ring standing off the tab, so it never reads as a second chosen tab */
+:root[data-scheme='night'] .nav-well :is(a, button):focus-visible { outline: 2px solid #fff; outline-offset: 2px; border-radius: 11px; }
+/* the More menu: nearly solid glass (.96: inside the phone bar, itself glass, it cannot blur what is behind), so the page never shows through the words */
+:root[data-scheme='night'] .more-menu {
+  background: radial-gradient(120% 60% at 0% 0%, rgb(255 255 255 / .1), transparent 50%), rgb(31 22 58 / .96);
+  -webkit-backdrop-filter: blur(16px) saturate(1.5); backdrop-filter: blur(16px) saturate(1.5);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .28), inset 0 0 0 1px rgb(255 255 255 / .08), 0 30px 80px -30px #000;
+}
+
+/* ---- phones: the tabs leave the header for a bar at the foot of the screen (Header.tsx) ----
+   Paper: a strip of card stock lifted off the desk, the ink pill stamped on it.
+   Night: a floating lozenge of glass. Its blur sits on the bar itself; the header's glass moves to a
+   ::before, because a backdrop-filter on an ancestor would pin the fixed bar inside the header. */
+@media (max-width: 640px) {
+  .nav-well.nav-bar {
+    background-color: var(--panel);
+    background-image: linear-gradient(180deg, var(--edge-hi), transparent 45%), var(--grain);
+    background-size: auto, 240px 240px;
+    box-shadow: inset 0 1px 0 var(--edge-hi), 0 0 0 1px color-mix(in srgb, var(--line) 90%, transparent), 0 1px 2px #00000014, 0 16px 32px -14px color-mix(in srgb, var(--sheet-shadow) 50%, transparent);
+  }
+  :root[data-scheme='night'] .nav-well.nav-bar {
+    background:
+      linear-gradient(180deg, rgb(255 255 255 / .13), rgb(255 255 255 / .03)),
+      rgb(30 20 58 / .66);
+    -webkit-backdrop-filter: blur(16px) saturate(1.6); backdrop-filter: blur(16px) saturate(1.6);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / .32), inset 0 0 0 1px rgb(255 255 255 / .1), inset 2px 2px 0 -1px rgb(140 225 255 / .14), inset -2px -2px 0 -1px rgb(255 140 210 / .12), 0 18px 40px -16px #05010f;
+  }
+  :root[data-scheme='night'] .app-bar { position: relative; z-index: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  :root[data-scheme='night'] .app-bar::before {
+    content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+    background: linear-gradient(180deg, rgb(255 255 255 / .12), rgb(255 255 255 / .03)), rgb(30 20 58 / .6);
+    -webkit-backdrop-filter: blur(16px) saturate(1.6); backdrop-filter: blur(16px) saturate(1.6);
+  }
+}
+
+/* Reduce transparency (system setting): solid panes instead of frosted glass. The light and dark
+   panels are already opaque; night glass turns to solid plum and keeps its cut edge and shadow. */
+@media (prefers-reduced-transparency: reduce) {
+  .card, [role='dialog'], [role='menu'], .app-bar, .app-bar::before, .app-header, .more-menu, .nav-bar { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  :root[data-scheme='night'] .more-menu,
+  :root[data-scheme='night'] .nav-well.nav-bar,
+  :root[data-scheme='night'] .app-bar::before { background: linear-gradient(160deg, rgb(255 255 255 / .08), transparent 40%), rgb(38 27 70); }
+  .app-header { background: var(--panel) !important; }
+  :root[data-scheme='night'] { --panel: rgb(38 27 70); --paper: rgb(42 30 78); }
+  :root[data-scheme='night'] .app-header { background: transparent !important; }
+  :root[data-scheme='night'] .card,
+  :root[data-scheme='night'] .bg-paper.rounded-2xl,
+  :root[data-scheme='night'] .app-bar {
+    background: linear-gradient(155deg, rgb(255 255 255 / .08), transparent 40%), rgb(38 27 70);
+  }
+  :root[data-scheme='night'] .card .card { background: rgb(52 38 92); }
+  :root[data-scheme='night'] [role='dialog'].bg-panel,
+  :root[data-scheme='night'] [role='menu'].bg-panel { background: linear-gradient(160deg, rgb(255 255 255 / .08), transparent 40%), rgb(38 27 70); }
+  :root[data-scheme='night'] .btn-paper, :root[data-scheme='night'] .seg-thumb { background: rgb(62 47 108); }
+  :root[data-scheme='night'] .seg-well, :root[data-scheme='night'] .nav-well { background: rgb(24 16 46); }
+}

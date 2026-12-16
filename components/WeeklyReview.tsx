@@ -325,7 +325,7 @@ export function WeeklyReview() {
                 })}
               </ul>
             ) : (
-              <p className={cx(KIND, 'pt-2')}>No habits tracked yet. You can add one in the diary’s tracker.</p>
+              <p className={cx(KIND, 'pt-2')}>No habits tracked yet. You can add one on the Week page.</p>
             )}
           </motion.section>
 

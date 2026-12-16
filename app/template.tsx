@@ -3,19 +3,14 @@ import { motion } from 'motion/react';
 import { ease } from '@/lib/motion';
 
 /**
- * Re-mounts on every route change, so each view arrives with a short, quiet entrance:
- * a small rise with a slight zoom that settles. It ends at identity, which Motion writes as
- * `transform: none`, so nothing is left behind to trap position:fixed children (the mobile day card).
- * Reduced motion: MotionRoot drops the transform and only the fade plays.
+ * Re-mounts on every route change, so each view fades in: opacity only, 150ms ease-out. No rise and
+ * no zoom: people switch tabs all day, so it should feel instant, and a fade leaves no transform
+ * behind to trap position:fixed children (the mobile day card). The cards inside lay themselves
+ * down once, on the first load only (.card and html[data-arrived] in styles/base.css).
  */
 export default function Template({ children }: { children: React.ReactNode }) {
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 6, scale: 1.018 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      transition={{ duration: 0.3, ease: ease.out }}
-      className="origin-top"
-    >
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.15, ease: ease.out }}>
       {children}
     </motion.div>
   );

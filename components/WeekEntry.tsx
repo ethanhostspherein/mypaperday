@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 import { motion, useReducedMotion, useSpring, useTransform, useVelocity, type MotionValue } from 'motion/react';
 import { usePlanner, type Note } from './PlannerProvider';
 import { BellIcon, MoveIcon, PinIcon, RepeatIcon, StepsIcon } from './Icons';
-import { cx } from './ui';
+import { cx, usePaperHop } from './ui';
 import { REPEAT_LABEL } from '@/lib/repeat';
 import { WEEKDAYS, addDays, dateKey, dowIndex, parseKey, shortDate } from '@/lib/dates';
 import { ease, t } from '@/lib/motion';
@@ -42,19 +42,24 @@ export function Strike({ on, children }: { on: boolean; children: React.ReactNod
 
 /**
  * A small printed box; ticking it draws a hand-written ✓ in ink that overshoots the box a little.
- * The optional props let a table of ticks (the habit tracker) rove focus between boxes.
+ * The ink goes down wet: a glossy highlight rides along the stroke and fades as it dries (~0.9s),
+ * and the paper gives a tiny hop under the pen. The optional props let a table of ticks (the habit
+ * tracker) rove focus between boxes.
  */
 export function InkTick({ done, onToggle, label, inert: still, tabIndex, disabled, onKeyDown, onFocus, cell, className }: {
   done: boolean; onToggle?: () => void; label: string; inert?: boolean;
   tabIndex?: number; disabled?: boolean; onKeyDown?: React.KeyboardEventHandler<HTMLButtonElement>;
   onFocus?: React.FocusEventHandler<HTMLButtonElement>; cell?: string; className?: string;
 }) {
+  const hop = usePaperHop<HTMLButtonElement>();
+  const reduce = useReducedMotion();
   return (
     <motion.button
+      ref={hop.ref}
       type="button"
       aria-label={label}
       aria-pressed={done}
-      onClick={onToggle}
+      onClick={onToggle && (() => { if (!done) hop.play(); onToggle(); })}
       tabIndex={still ? -1 : tabIndex}
       disabled={disabled}
       onKeyDown={onKeyDown}
@@ -70,16 +75,29 @@ export function InkTick({ done, onToggle, label, inert: still, tabIndex, disable
     >
       <svg viewBox="0 0 24 24" aria-hidden="true" className="pointer-events-none absolute -top-[7px] -right-[6px] size-[24px] overflow-visible">
         <motion.path
-          d="M4.5 12.5c1.8 1.2 3.3 3.2 4.4 6.2C11.6 11.8 15.6 7 21 3.5"
+          d={TICK}
           fill="none" stroke="var(--hand-ink)" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round"
           initial={false}
           animate={{ pathLength: done ? 1 : 0, opacity: done ? 1 : 0 }}
           transition={done ? { duration: 0.28, ease: [0.3, 0, 0.2, 1] } : t.exit}
         />
+        {/* the wet sheen: a thin light line on the fresh ink, drawn with it, then dried away */}
+        {!reduce && (
+          <motion.path
+            d={TICK}
+            fill="none" stroke="#ffffff" strokeWidth={0.9} strokeLinecap="round" strokeLinejoin="round"
+            transform="translate(-0.45 -0.55)"
+            initial={false}
+            animate={done ? { pathLength: 1, opacity: [0.75, 0.75, 0] } : { pathLength: 0, opacity: 0 }}
+            transition={done ? { pathLength: { duration: 0.28, ease: [0.3, 0, 0.2, 1] }, opacity: { duration: 1.1, times: [0, 0.3, 1], ease: 'easeOut' } } : t.exit}
+            style={{ mixBlendMode: 'soft-light' }}
+          />
+        )}
       </svg>
     </motion.button>
   );
 }
+const TICK = 'M4.5 12.5c1.8 1.2 3.3 3.2 4.4 6.2C11.6 11.8 15.6 7 21 3.5';
 
 export type Phase = 'armed' | 'active';
 type MoveFn = (n: Note, to: string, refocus?: boolean) => void;

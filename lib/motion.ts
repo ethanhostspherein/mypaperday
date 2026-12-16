@@ -21,12 +21,26 @@ export const t = {
   spring: { type: 'spring', bounce: 0, duration: 0.45 } satisfies Transition,
   /** layout moves (notes gliding between layouts) */
   layout: { type: 'spring', bounce: 0, duration: 0.55 } satisfies Transition,
+  /** a pill or thumb sliding to the chosen tab (the nav pill, ui.tsx Seg) */
+  pill: { type: 'spring', bounce: 0, duration: 0.3 } satisfies Transition,
+  /** a sheet rising from the foot of the screen (the iOS drawer curve), and leaving quicker */
+  drawer: { duration: 0.32, ease: [0.32, 0.72, 0, 1] as const } satisfies Transition,
+  drawerExit: { duration: 0.2, ease: ease.in } satisfies Transition,
 };
 
 /** Popovers and menus: scale up from their anchor. */
 export const pop: Variants = {
   hidden: { opacity: 0, scale: 0.94, y: -6, transition: t.exit },
   shown: { opacity: 1, scale: 1, y: 0, transition: { duration: 0.2, ease: ease.out } },
+};
+
+/**
+ * Menus that grow out of their button: scale and fade only, so the CSS transform-origin (set at the
+ * button) decides where they grow from, above or below it. Same timing as `pop`.
+ */
+export const menu: Variants = {
+  hidden: { opacity: 0, scale: 0.94, transition: t.exit },
+  shown: { opacity: 1, scale: 1, transition: { duration: 0.2, ease: ease.out } },
 };
 
 /** Dialogs: rise and settle. */

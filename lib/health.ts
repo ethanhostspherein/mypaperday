@@ -112,7 +112,7 @@ export function importHealth(data: HealthImport) {
 
 /** challenges that tick themselves from what you log */
 export type Auto = 'water' | 'steps' | 'pages' | 'sleep' | 'phone' | 'move';
-export type Challenge = { id: string; title: string; start: string; length: number; ticks: string[]; auto?: Auto; sticker: Sticker };
+export type Challenge = { id: string; title: string; start: string; length: number; ticks: string[]; auto?: Auto; sticker: Sticker; /** the day it was stopped: kept, so what it earned stays */ ended?: string };
 export type Sticker = 'star' | 'heart' | 'plant' | 'sun' | 'flower' | 'moon' | 'rainbow';
 
 export const CHALLENGE_IDEAS: { title: string; auto?: Auto; sticker: Sticker }[] = [
@@ -135,7 +135,7 @@ export function startChallenge(title: string, today: string, auto?: Auto, sticke
   if (!t) return;
   CHALLENGES.set(s => ({ list: [...s.list, { id: uid(), title: t, start: today, length, ticks: [], auto, sticker }] }));
 }
-export const endChallenge = (id: string) => CHALLENGES.set(s => ({ list: s.list.filter(c => c.id !== id) }));
+export const endChallenge = (id: string, day: string) => CHALLENGES.set(s => ({ list: s.list.map(c => (c.id === id ? { ...c, ended: day } : c)) }));
 export const toggleTick = (id: string, day: string) =>
   CHALLENGES.set(s => ({ list: s.list.map(c => (c.id !== id ? c : { ...c, ticks: c.ticks.includes(day) ? c.ticks.filter(x => x !== day) : [...c.ticks, day] })) }));
 

@@ -1,8 +1,9 @@
 import 'server-only';
 import { createECDH, createHmac, randomBytes } from 'node:crypto';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { SignJWT, jwtVerify } from 'jose';
 import { db } from './db';
+import { appTokenUser, bearer } from './appTokens';
 
 /*
  * Accounts: Google sign-in, a signed session cookie, and the keys for web push.
@@ -42,8 +43,10 @@ export async function endSession() {
   (await cookies()).delete(SESSION);
 }
 
-/** The signed-in user's id, or null. */
+/** The signed-in user's id, or null. The phone app signs in with `Authorization: Bearer <token>`; when that header is sent, only it counts. */
 export async function sessionUser(): Promise<number | null> {
+  const auth = (await headers()).get('authorization');
+  if (auth) return appTokenUser(bearer(auth));
   const token = (await cookies()).get(SESSION)?.value;
   if (!token) return null;
   try {

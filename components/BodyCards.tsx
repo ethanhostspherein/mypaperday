@@ -23,83 +23,79 @@ const back = (day: string, n: number) => dateKey(addDays(parseKey(day), -n));
 /** a small tag that says the phone filled this in */
 function FromPhone() {
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-soft px-2 py-0.5 text-[11px] font-semibold text-mute" title="Read from Apple Health or Health Connect by the phone app">
-      <Smartphone size={11} aria-hidden />From your phone
+    <span className="inline-flex items-center gap-1 rounded-full bg-soft px-2 py-0.5 text-sm font-semibold text-mute" title="Read from Apple Health or Health Connect by the phone app">
+      <Smartphone size={13} aria-hidden />From your phone
     </span>
   );
 }
 
-/* ---------- sleep: an analogue panel meter ---------- */
+/* ---------- sleep: a twin-bell bedside alarm clock with flip digits ---------- */
 
-const CX = 120, CY = 128, R = 92;
-const angle = (f: number) => -100 + 200 * f;
-const pt = (f: number, r: number) => {
-  const a = (angle(f) * Math.PI) / 180;
-  return [CX + r * Math.sin(a), CY - r * Math.cos(a)] as const;
-};
-const arc = (f0: number, f1: number, r: number) => {
-  const [x0, y0] = pt(f0, r), [x1, y1] = pt(f1, r);
-  return `M${x0.toFixed(1)} ${y0.toFixed(1)}A${r} ${r} 0 ${f1 - f0 > 0.5 ? 1 : 0} 1 ${x1.toFixed(1)} ${y1.toFixed(1)}`;
+const ampm = (hm: string) => {
+  const [h, m] = hm.split(':').map(Number);
+  return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
 };
 
-function SleepMeter({ min, goalH }: { min: number | null; goalH: number }) {
-  const top = goalH + 1;
-  const f = (h: number) => Math.max(0, Math.min(1, (h - 4) / (top - 4)));
-  const bands = [
-    { from: 0, to: f(goalH - 2), c: '#d9574a' },
-    { from: f(goalH - 2), to: f(goalH - 1), c: '#e9a640' },
-    { from: f(goalH - 1), to: f(goalH - 0.25), c: '#9cc46a' },
-    { from: f(goalH - 0.25), to: 1, c: '#4c9a5a' },
-  ];
-  const ticks: number[] = [];
-  for (let h = 4; h <= top + 0.001; h += 0.5) ticks.push(h);
-  const needle = min == null ? -100 : angle(sleepScore(min, goalH));
-
+/** one flip tile: a dark card split across the middle, the top half catching the light */
+function Flip({ x, ch }: { x: number; ch: string }) {
   return (
-    <svg viewBox="0 0 240 158" className="block w-full" role="img" aria-label={min == null ? 'Sleep meter, nothing logged' : `Sleep meter: ${hoursLabel(min)}, ${sleepWord(min, goalH)}`}>
+    <g>
+      <rect x={x} y={54} width={30} height={46} rx={5} fill="url(#sc-tile)" />
+      <rect x={x} y={54} width={30} height={23} rx={5} fill="#ffffff0d" />
+      {/* the digit drops in like a flap falling */}
+      <motion.text key={ch} x={x + 15} y={88} textAnchor="middle" fontSize="34" fontWeight="700" fill="#f4efe4"
+        fontFamily="ui-sans-serif, system-ui, sans-serif" style={{ fontVariantNumeric: 'tabular-nums' }}
+        initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22, ease: [0.23, 1, 0.32, 1] }}>{ch}</motion.text>
+      <line x1={x} y1={77} x2={x + 30} y2={77} stroke="#000" strokeOpacity=".55" strokeWidth="1.4" />
+      <circle cx={x + 1.5} cy={77} r={1.3} fill="#5b5f68" /><circle cx={x + 28.5} cy={77} r={1.3} fill="#5b5f68" />
+    </g>
+  );
+}
+
+function SleepClock({ sleep }: { sleep: { bed: string; wake: string; min: number } | undefined }) {
+  const h = sleep ? Math.floor(sleep.min / 60) : null;
+  const m = sleep ? sleep.min % 60 : null;
+  const hours = h == null ? [''] : String(h).split('');
+  const mins = m == null ? ['', ''] : String(m).padStart(2, '0').split('');
+  // lay the tiles out from the middle: hour tiles, "h", minute tiles, "m"
+  const width = hours.length * 34 + 14 + 10 + 2 * 34 + 14;
+  let x = 120 - width / 2;
+  const parts: React.ReactNode[] = [];
+  hours.forEach((c, i) => { parts.push(<Flip key={'h' + i} x={x} ch={c} />); x += 34; });
+  parts.push(<text key="hl" x={x + 5} y={96} textAnchor="middle" fontSize="14" fontWeight="700" fill="#c9c2b4" fontFamily="Georgia, serif">h</text>); x += 14 + 10;
+  mins.forEach((c, i) => { parts.push(<Flip key={'m' + i} x={x} ch={c} />); x += 34; });
+  parts.push(<text key="ml" x={x + 6} y={96} textAnchor="middle" fontSize="14" fontWeight="700" fill="#c9c2b4" fontFamily="Georgia, serif">m</text>);
+
+  const label = sleep ? `Slept ${hoursLabel(sleep.min)}, from ${ampm(sleep.bed)} to ${ampm(sleep.wake)}` : 'Alarm clock: nothing logged for last night';
+  return (
+    <svg viewBox="0 0 240 158" className="mx-auto block w-full max-w-[300px]" role="img" aria-label={label}>
       <defs>
-        <linearGradient id="sm-case" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#4a4540" /><stop offset=".5" stopColor="#2c2925" /><stop offset="1" stopColor="#1d1b18" /></linearGradient>
-        <radialGradient id="sm-face" cx=".5" cy=".85" r=".9"><stop offset="0" stopColor="#fbf6e8" /><stop offset=".8" stopColor="#efe6cf" /><stop offset="1" stopColor="#ddd0b2" /></radialGradient>
-        <linearGradient id="sm-glass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff" stopOpacity=".55" /><stop offset=".45" stopColor="#fff" stopOpacity=".08" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></linearGradient>
-        <radialGradient id="sm-screw" cx=".35" cy=".35" r=".7"><stop offset="0" stopColor="#e9e4da" /><stop offset=".6" stopColor="#8d877c" /><stop offset="1" stopColor="#4d4840" /></radialGradient>
-        <filter id="sm-sh" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="2" stdDeviation="1.4" floodOpacity=".45" /></filter>
+        <linearGradient id="sc-body" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#3f5f8f" /><stop offset=".55" stopColor="#2c4670" /><stop offset="1" stopColor="#1f3354" /></linearGradient>
+        <radialGradient id="sc-bell" cx=".35" cy=".3" r=".8"><stop offset="0" stopColor="#fbf3dc" /><stop offset=".45" stopColor="#d7b56a" /><stop offset="1" stopColor="#8a6a2a" /></radialGradient>
+        <linearGradient id="sc-tile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#3a3d44" /><stop offset=".5" stopColor="#24262b" /><stop offset=".5" stopColor="#1b1c20" /><stop offset="1" stopColor="#2a2c31" /></linearGradient>
+        <linearGradient id="sc-shine" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff" stopOpacity=".28" /><stop offset=".4" stopColor="#fff" stopOpacity="0" /></linearGradient>
+        <filter id="sc-sh" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="3" stdDeviation="3" floodColor="#1a1208" floodOpacity=".35" /></filter>
       </defs>
-      {/* bakelite case and the recessed face */}
-      <rect x="2" y="2" width="236" height="154" rx="14" fill="url(#sm-case)" />
-      <rect x="2.5" y="2.5" width="235" height="153" rx="13.5" fill="none" stroke="#ffffff22" />
-      <rect x="14" y="12" width="212" height="134" rx="8" fill="url(#sm-face)" stroke="#00000066" strokeWidth="1.5" />
-      <rect x="14" y="12" width="212" height="6" rx="3" fill="#0000001a" />
-      {[[9, 9], [231, 9], [9, 149], [231, 149]].map(([x, y], i) => (
-        <g key={i}><circle cx={x} cy={y} r="3.6" fill="url(#sm-screw)" /><path d={`M${x - 2.4} ${y + 1}L${x + 2.4} ${y - 1}`} stroke="#3a362f" strokeWidth=".9" /></g>
-      ))}
-      {/* coloured scale bands, then ink ticks and numbers */}
-      {bands.map((b, i) => b.to > b.from && <path key={i} d={arc(b.from, b.to, R - 4)} stroke={b.c} strokeWidth="7" fill="none" opacity=".85" />)}
-      {ticks.map(h => {
-        const major = Number.isInteger(h);
-        const [x0, y0] = pt(f(h), R - (major ? 18 : 12)), [x1, y1] = pt(f(h), R - 8);
-        const [tx, ty] = pt(f(h), R - 28);
-        return (
-          <g key={h}>
-            <line x1={x0} y1={y0} x2={x1} y2={y1} stroke="#2a2620" strokeWidth={major ? 1.6 : 0.9} />
-            {major && <text x={tx} y={ty + 3.5} textAnchor="middle" fontSize="10" fontWeight="700" fill="#2a2620" fontFamily="Georgia, serif">{h}</text>}
-          </g>
-        );
-      })}
-      <text x={CX} y={CY - 38} textAnchor="middle" fontSize="8" letterSpacing="2" fill="#6b604c" fontFamily="Georgia, serif">HOURS ASLEEP</text>
-      {['Poor', 'Fair', 'Good', 'Great'].map((w, i) => {
-        const mid = (bands[i].from + bands[i].to) / 2;
-        const [x, y] = pt(mid, R + 4);
-        return bands[i].to > bands[i].from + 0.05 && <text key={w} x={x} y={y + 2} textAnchor="middle" fontSize="7" fontStyle="italic" fill="#7c705a" fontFamily="Georgia, serif">{w}</text>;
-      })}
-      {/* the needle swings with a little overshoot, like a real movement */}
-      <g filter="url(#sm-sh)" style={{ transform: `rotate(${needle}deg)`, transformOrigin: `${CX}px ${CY}px`, transition: 'transform 1.1s cubic-bezier(.25,1.45,.45,1)' }}>
-        <path d={`M${CX - 1.6} ${CY}L${CX} ${CY - R + 6}L${CX + 1.6} ${CY}Z`} fill="#b3261e" />
-        <path d={`M${CX - 3} ${CY}L${CX + 3} ${CY}L${CX} ${CY + 14}Z`} fill="#1d1b18" />
+      {/* hammer and the two bells */}
+      <path d="M120 30V14" stroke="#8a6a2a" strokeWidth="3" strokeLinecap="round" />
+      <circle cx="120" cy="12" r="3.4" fill="url(#sc-bell)" />
+      <g filter="url(#sc-sh)">
+        <path d="M44 40a24 24 0 0 1 44-14" fill="url(#sc-bell)" stroke="#6d521e" strokeWidth="1" />
+        <path d="M196 40a24 24 0 0 0-44-14" fill="url(#sc-bell)" stroke="#6d521e" strokeWidth="1" />
       </g>
-      <circle cx={CX} cy={CY} r="8" fill="url(#sm-screw)" />
-      <circle cx={CX} cy={CY} r="2.4" fill="#3a362f" />
-      {/* the glass over it all */}
-      <rect x="14" y="12" width="212" height="134" rx="8" fill="url(#sm-glass)" pointerEvents="none" />
+      {/* legs */}
+      <path d="M48 138l-10 14M192 138l10 14" stroke="#1f3354" strokeWidth="6" strokeLinecap="round" />
+      {/* the enamel body, its lit top edge, and the dark window */}
+      <g filter="url(#sc-sh)"><rect x="22" y="32" width="196" height="112" rx="26" fill="url(#sc-body)" /></g>
+      <rect x="22" y="32" width="196" height="112" rx="26" fill="url(#sc-shine)" />
+      <rect x="23" y="33" width="194" height="110" rx="25" fill="none" stroke="#ffffff30" />
+      <rect x="30" y="46" width="180" height="62" rx="10" fill="#101114" stroke="#0a0b0d" strokeWidth="2" />
+      {parts}
+      <rect x="30" y="46" width="180" height="20" rx="10" fill="#fff" opacity=".05" />
+      {/* bedtime and wake time, printed on the base like a dial plate */}
+      <text x="120" y="130" textAnchor="middle" fontSize="12.5" fontWeight="600" letterSpacing=".4" fill="#e6dcc6" fontFamily="Georgia, serif">
+        {sleep ? `${ampm(sleep.bed)}  →  ${ampm(sleep.wake)}` : 'Log last night below'}
+      </text>
     </svg>
   );
 }
@@ -120,17 +116,17 @@ export function SleepCard({ day }: { day: string }) {
       <CardHeader title="Sleep" id="sleep-title" icon={Moon} status={s ? progressStatus(s.min / (h.goals.sleepH * 60 - 15), ['Rested', 'Getting there', 'Short night']) : null} meta={s ? `${hoursLabel(s.min)} · ${sleepWord(s.min, h.goals.sleepH)}` : `Goal ${h.goals.sleepH} h`}>
         {s?.src === 'health' && <FromPhone />}
       </CardHeader>
-      <SleepMeter min={s?.min ?? null} goalH={h.goals.sleepH} />
+      <SleepClock sleep={s} />
       <div className="mt-3 grid grid-cols-2 gap-2">
-        <label className="grid gap-1 text-[12px] font-semibold text-mute">
+        <label className="grid gap-1 text-sm font-semibold text-mute">
           Went to bed
           <input type="time" value={bed} onChange={e => { setBed(e.target.value); save(e.target.value, wake); }}
-            className="min-h-10 rounded-lg border border-line bg-soft px-2 text-[15px] font-semibold text-ink tabular-nums focus:border-acc focus:bg-panel focus:outline-0" />
+            className="min-h-10 rounded-lg border border-line bg-soft px-2 text-base font-semibold text-ink tabular-nums focus:border-acc focus:bg-panel focus:outline-0" />
         </label>
-        <label className="grid gap-1 text-[12px] font-semibold text-mute">
+        <label className="grid gap-1 text-sm font-semibold text-mute">
           Woke up
           <input type="time" value={wake} onChange={e => { setWake(e.target.value); save(bed, e.target.value); }}
-            className="min-h-10 rounded-lg border border-line bg-soft px-2 text-[15px] font-semibold text-ink tabular-nums focus:border-acc focus:bg-panel focus:outline-0" />
+            className="min-h-10 rounded-lg border border-line bg-soft px-2 text-base font-semibold text-ink tabular-nums focus:border-acc focus:bg-panel focus:outline-0" />
         </label>
       </div>
       {!s && <Button variant="primary" className="mt-2 w-full" onClick={() => save(bed, wake)}>Log last night</Button>}
@@ -147,7 +143,7 @@ export function SleepCard({ day }: { day: string }) {
                   initial={{ height: 0 }} animate={{ height: m ? `${(m / 60 / most) * 100}%` : 2 }} transition={t.base}
                   style={{ opacity: m ? 1 : 0.25 }} />
               </div>
-              <span className={cx('text-[10.5px] font-semibold', k === day ? 'text-acc-strong' : 'text-mute')}>{DOW[(d.getDay() + 6) % 7][0]}</span>
+              <span className={cx('text-sm font-semibold', k === day ? 'text-acc-strong' : 'text-mute')}>{DOW[(d.getDay() + 6) % 7][0]}</span>
             </div>
           );
         })}
@@ -169,7 +165,7 @@ function Lcd({ value, goal, onEdit }: { value: number; goal: number; onEdit: () 
   return (
     <button type="button" onClick={onEdit} aria-label={`${value} steps today. Tap to change`}
       className="relative grid w-full cursor-pointer gap-1 rounded-[10px] border-0 bg-[linear-gradient(180deg,#a9b892,#c2cfa9_30%,#b6c39c)] px-3 pt-2 pb-2.5 text-left shadow-[inset_0_2px_4px_#0007,inset_0_-1px_0_#ffffff55] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-acc">
-      <span className="flex items-center justify-between font-mono text-[9px] font-bold tracking-[.18em] text-[#2b3324b0]"><span>STEPS</span><span>GOAL {goal.toLocaleString()}</span></span>
+      <span className="flex items-center justify-between font-mono text-xs font-bold tracking-[.14em] text-[#2b3324b0]"><span>STEPS</span><span>GOAL {goal.toLocaleString()}</span></span>
       <span className="relative block text-right font-mono text-[38px] leading-none font-bold tracking-[.06em] text-[#1d2418] tabular-nums [text-shadow:1px_1px_0_#0000001a]">
         <span aria-hidden className="absolute inset-0 text-[#1d241814]">88888</span>
         <span className="relative whitespace-pre">{digits}</span>
@@ -217,11 +213,11 @@ export function MoveCard({ day }: { day: string }) {
           )}
         </AnimatePresence>
         <div className="mt-2.5 flex items-center justify-between px-1">
-          <span className="font-mono text-[9px] font-bold tracking-[.25em] text-[#d8efe9b0]">STRIDE·1</span>
-          <label className="flex items-center gap-1 text-[10px] font-semibold text-[#d8efe9]">
+          <span className="font-mono text-xs font-bold tracking-[.2em] text-[#d8efe9b0]">STRIDE·1</span>
+          <label className="flex items-center gap-1 text-sm font-semibold text-[#d8efe9]">
             Goal
             <select value={h.goals.steps} onChange={e => setGoals({ steps: Number(e.target.value) })} aria-label="Daily step goal"
-              className="rounded-md border border-[#ffffff33] bg-[#1d4a47] px-1 text-[11px] text-white">
+              className="rounded-md border border-[#ffffff33] bg-[#1d4a47] min-h-8 px-1 text-sm text-white pointer-coarse:min-h-11">
               {[4000, 5000, 6000, 7500, 8000, 10000, 12000, 15000].map(g => <option key={g} value={g}>{g.toLocaleString()}</option>)}
             </select>
           </label>
@@ -234,8 +230,8 @@ export function MoveCard({ day }: { day: string }) {
           const n = h.days[k]?.workouts?.length ?? 0;
           return (
             <div key={k} className="grid justify-items-center gap-0.5">
-              <span className={cx('text-[10.5px] font-semibold', k === day ? 'text-acc-strong' : 'text-mute')}>{DOW[i][0]}</span>
-              <InkTick done={n > 0} label={`${DOW[i]}: ${n ? `${n} workout${n > 1 ? 's' : ''}` : 'no workout'}`} inert />
+              <span className={cx('text-sm font-semibold', k === day ? 'text-acc-strong' : 'text-mute')}>{DOW[i][0]}</span>
+              <InkTick done={n > 0} label={`${DOW[i]}: ${n ? `${n} workout${n > 1 ? 's' : ''}` : 'no workout'}`} inert className="pointer-coarse:size-8 pointer-coarse:before:-inset-1.5" />
             </div>
           );
         })}
@@ -248,7 +244,7 @@ export function MoveCard({ day }: { day: string }) {
               className="flex min-h-9 items-center gap-2 rounded-lg bg-soft px-3 text-[14px]">
               <b className="font-semibold">{w.kind}</b><span className="text-mute tabular-nums">{w.min} min</span>
               {w.src === 'health' ? <Smartphone size={13} className="ml-auto text-mute" aria-label="From your phone" /> : (
-                <button type="button" aria-label={`Remove ${w.kind}`} onClick={() => removeWorkout(day, w.id)} className="ml-auto grid size-7 place-items-center rounded-full text-mute hover:bg-panel"><X size={13} /></button>
+                <button type="button" aria-label={`Remove ${w.kind}`} onClick={() => removeWorkout(day, w.id)} className="ml-auto grid size-7 place-items-center rounded-full text-mute hover:bg-panel pointer-coarse:size-11"><X size={13} /></button>
               )}
             </motion.li>
           ))}
@@ -264,7 +260,7 @@ export function MoveCard({ day }: { day: string }) {
           {[10, 15, 20, 30, 45, 60, 90].map(m => <option key={m} value={m}>{m} min</option>)}
         </select>
       </form>
-      <SlideToDone className="mt-2.5" label={`Slide when your ${kind.toLowerCase()} is done`} onDone={() => addWorkout(day, kind, mins)} />
+      <SlideToDone className="mt-2.5" label={`Slide when your ${kind.toLowerCase()} is done`} actionLabel={`Log my ${kind.toLowerCase()}`} onDone={() => addWorkout(day, kind, mins)} />
     </Card>
   );
 }
@@ -274,7 +270,7 @@ export function MoveCard({ day }: { day: string }) {
 function Wheel({ digit }: { digit: number }) {
   return (
     <span className="relative block h-[1.15em] w-[0.72em] overflow-hidden rounded-[3px] bg-[linear-gradient(#0d0d0c,#2b2a27_30%,#3a3935_50%,#2b2a27_70%,#0d0d0c)] shadow-[inset_0_0_0_1px_#000]">
-      <span className="absolute inset-x-0 top-0 grid transition-transform duration-300 ease-[cubic-bezier(.3,1.3,.5,1)]" style={{ transform: `translateY(${-digit * 1.15}em)` }}>
+      <span className="absolute inset-x-0 top-0 grid transition-transform duration-300 ease-[cubic-bezier(.22,1,.36,1)]" style={{ transform: `translateY(${-digit * 1.15}em)` }}>
         {Array.from({ length: 10 }, (_, i) => <span key={i} className="grid h-[1.15em] place-items-center text-[#f4f1ea]">{i}</span>)}
       </span>
     </span>
@@ -304,10 +300,10 @@ export function ReadingCard({ day }: { day: string }) {
   return (
     <Card aria-labelledby="read-title">
       <CardHeader title="Reading" id="read-title" icon={BookOpen} status={progressStatus(pages / h.goals.pages)} meta={`${pages} of ${h.goals.pages} pages`}>
-        <label className="flex items-center gap-1 text-[12px] text-mute">
+        <label className="flex items-center gap-1 text-sm text-mute">
           Goal
           <select value={h.goals.pages} onChange={e => setGoals({ pages: Number(e.target.value) })} aria-label="Daily page goal"
-            className="min-h-8 rounded-lg border border-line bg-panel px-1 text-[12px] text-ink">
+            className="min-h-8 rounded-lg border border-line bg-panel px-1 text-sm text-ink">
             {[5, 10, 15, 20, 30, 40, 50].map(g => <option key={g} value={g}>{g}</option>)}
           </select>
         </label>
@@ -331,7 +327,7 @@ export function ReadingCard({ day }: { day: string }) {
             </div>
             {/* the reset knob, here it takes a page back */}
             <button type="button" aria-label="Take a page back" disabled={!pages} onClick={() => addPages(day, -1)}
-              className="absolute right-[18px] bottom-[14px] grid size-6 cursor-pointer place-items-center rounded-full border-0 bg-[repeating-conic-gradient(#8a857b_0_8deg,#e6e2da_8deg_16deg)] text-[#3a362f] shadow-[0_1px_2px_#0006] disabled:cursor-default disabled:opacity-60">
+              className="absolute right-[18px] bottom-[14px] grid size-6 cursor-pointer pointer-coarse:before:absolute pointer-coarse:before:-inset-2.5 pointer-coarse:before:content-[''] place-items-center rounded-full border-0 bg-[repeating-conic-gradient(#8a857b_0_8deg,#e6e2da_8deg_16deg)] text-[#3a362f] shadow-[0_1px_2px_#0006] disabled:cursor-default disabled:opacity-60">
               <Minus size={11} strokeWidth={3} />
             </button>
             <span aria-hidden className="absolute bottom-[14px] left-[22px] font-mono text-[8px] font-bold tracking-[.2em] text-[#6b665d]">PAGES</span>
@@ -348,7 +344,7 @@ export function ReadingCard({ day }: { day: string }) {
         </div>
         <input value={h.goals.book} onChange={e => setGoals({ book: e.target.value.slice(0, 80) })} placeholder="What are you reading?" aria-label="The book you're reading"
           className="min-h-10 rounded-lg border border-dashed border-line bg-transparent px-3 font-hand text-[19px] text-ink placeholder:text-mute focus:border-acc focus:outline-0" />
-        <p className="m-0 text-[12px] text-mute tabular-nums">{week} pages this week{pages >= h.goals.pages ? ' · goal reached today' : ''}</p>
+        <p className="m-0 text-sm text-mute tabular-nums">{week} pages this week{pages >= h.goals.pages ? ' · goal reached today' : ''}</p>
       </div>
     </Card>
   );

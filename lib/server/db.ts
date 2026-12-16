@@ -16,6 +16,8 @@ export type Reminder = { id: string; at: number; text: string };
 export type PushSub = { endpoint: string; sub: string };
 
 export type Login = { id: number; pass: string | null; recovery: string | null };
+/** a phone app's sign-in: only the token's hash is stored; ver is the account's session version when it was made */
+export type AppToken = { user: number; ver: number };
 
 interface Store {
   upsertUser(sub: string, email: string, name: string, picture: string): Promise<number>;
@@ -45,6 +47,11 @@ interface Store {
   /** hands one back when the coach service failed; at most a few a day, so failures can't become free questions */
   giveBackCoach(user: number, day: string): Promise<void>;
   coachUsed(user: number, day: string): Promise<number>;
+  /** a new phone-app token (by its hash); a person keeps at most 20, the oldest go first */
+  addAppToken(user: number, hash: string, ver: number, label: string): Promise<void>;
+  appToken(hash: string): Promise<AppToken | null>;
+  /** signs one phone out */
+  deleteAppToken(hash: string): Promise<void>;
 }
 
 /* ---------- MySQL ---------- */
@@ -68,6 +75,10 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS reminders (
     user_id INT NOT NULL, id VARCHAR(64) NOT NULL, at BIGINT NOT NULL, text VARCHAR(200) NOT NULL, sent TINYINT NOT NULL DEFAULT 0,
     PRIMARY KEY (user_id, id), INDEX (at)
+  ) CHARACTER SET utf8mb4`,
+  `CREATE TABLE IF NOT EXISTS app_tokens (
+    hash CHAR(43) NOT NULL PRIMARY KEY, user_id INT NOT NULL, ver INT NOT NULL, label VARCHAR(80) NOT NULL DEFAULT '',
+    created_at TIMESTAMP(3) DEFAULT CURRENT_TIMESTAMP(3), INDEX (user_id)
   ) CHARACTER SET utf8mb4`,
 ];
 
@@ -107,7 +118,7 @@ function mysqlStore(url: string): Store {
           await c.beginTransaction();
           await c.query('SELECT id FROM users WHERE id=? FOR UPDATE', [byEmail.id]);
           await c.query('UPDATE users SET google_sub=?, picture=?, pass=NULL, recovery=NULL, ver=ver+1 WHERE id=?', [sub, picture, byEmail.id]);
-          for (const t of ['items', 'push_subs', 'reminders']) await c.query(`DELETE FROM ${t} WHERE user_id=?`, [byEmail.id]);
+          for (const t of ['items', 'push_subs', 'reminders', 'app_tokens']) await c.query(`DELETE FROM ${t} WHERE user_id=?`, [byEmail.id]);
           await c.commit();
         } catch (e) {
           await c.rollback().catch(() => {});
@@ -181,7 +192,7 @@ function mysqlStore(url: string): Store {
       if (ids.length) await run(`UPDATE reminders SET sent=1 WHERE user_id=? AND id IN (${ids.map(() => '?').join(',')})`, [user, ...ids]);
     },
     async deleteUser(user) {
-      for (const t of ['items', 'push_subs', 'reminders', 'coach_usage']) await run(`DELETE FROM ${t} WHERE user_id=?`, [user]);
+      for (const t of ['items', 'push_subs', 'reminders', 'coach_usage', 'app_tokens']) await run(`DELETE FROM ${t} WHERE user_id=?`, [user]);
       await run('DELETE FROM users WHERE id=?', [user]);
     },
     async takeCoach(user, day, limit) {
@@ -194,6 +205,16 @@ function mysqlStore(url: string): Store {
     },
     async giveBackCoach(user, day) { await run('UPDATE coach_usage SET n=GREATEST(n-1,0), back=back+1 WHERE user_id=? AND day=? AND back<5', [user, day]); },
     async coachUsed(user, day) { return Number((await rows<{ n: number }>('SELECT n FROM coach_usage WHERE user_id=? AND day=?', [user, day]))[0]?.n ?? 0); },
+    async addAppToken(user, hash, ver, label) {
+      await run('INSERT INTO app_tokens (hash, user_id, ver, label) VALUES (?,?,?,?)', [hash, user, ver, label.slice(0, 80)]);
+      const old = await rows<{ hash: string }>('SELECT hash FROM app_tokens WHERE user_id=? ORDER BY created_at DESC LIMIT 1000 OFFSET 20', [user]);
+      for (const o of old) await run('DELETE FROM app_tokens WHERE hash=?', [o.hash]);
+    },
+    async appToken(hash) {
+      const r = (await rows<{ user_id: number; ver: number }>('SELECT user_id, ver FROM app_tokens WHERE hash=?', [hash]))[0];
+      return r ? { user: Number(r.user_id), ver: Number(r.ver) } : null;
+    },
+    async deleteAppToken(hash) { await run('DELETE FROM app_tokens WHERE hash=?', [hash]); },
   };
 }
 
@@ -205,6 +226,7 @@ type FileDb = {
   subs: { endpoint: string; user: number; sub: string }[];
   coach?: Record<string, number>;
   reminders: Record<string, (Reminder & { sent?: boolean })[]>;
+  tokens?: { hash: string; user: number; ver: number; label: string; at: number }[];
 };
 
 function fileStore(): Store {
@@ -221,6 +243,7 @@ function fileStore(): Store {
         Object.assign(u, { sub, pass: null, recovery: null, ver: (u.ver ?? 0) + 1 });
         delete db.items[u.id]; delete db.reminders[u.id];
         db.subs = db.subs.filter(s => s.user !== u!.id);
+        db.tokens = (db.tokens ?? []).filter(t => t.user !== u!.id);
       }
       if (u) Object.assign(u, { email, name, picture });
       else db.users.push((u = { id: db.users.length + 1, sub, email, name, picture }));
@@ -302,6 +325,7 @@ function fileStore(): Store {
       db.users = db.users.filter(u => u.id !== user);
       delete db.items[user]; delete db.reminders[user];
       db.subs = db.subs.filter(s => s.user !== user);
+      db.tokens = (db.tokens ?? []).filter(t => t.user !== user);
       await save(db);
     },
     async takeCoach(user, day, limit) {
@@ -318,9 +342,27 @@ function fileStore(): Store {
       await save(db);
     },
     async coachUsed(user, day) { return (await load()).coach?.[`${user}:${day}`] ?? 0; },
+    async addAppToken(user, hash, ver, label) {
+      const db = await load();
+      const list = [...(db.tokens ?? []), { hash, user, ver, label: label.slice(0, 80), at: Date.now() }];
+      const drop = new Set(list.filter(t => t.user === user).sort((a, b) => b.at - a.at).slice(20).map(t => t.hash));
+      db.tokens = list.filter(t => !drop.has(t.hash));
+      await save(db);
+    },
+    async appToken(hash) {
+      const t = (await load()).tokens?.find(x => x.hash === hash);
+      return t ? { user: t.user, ver: t.ver } : null;
+    },
+    async deleteAppToken(hash) { const db = await load(); db.tokens = (db.tokens ?? []).filter(t => t.hash !== hash); await save(db); },
   };
 }
 
 let store: Store | null = null;
-export const db = (): Store => (store ??= process.env.DATABASE_URL ? mysqlStore(process.env.DATABASE_URL) : fileStore());
+/** The live site must use its database: a file there would be wiped by the next deploy, taking accounts with it. */
+function pickStore(): Store {
+  if (process.env.DATABASE_URL) return mysqlStore(process.env.DATABASE_URL);
+  if (process.env.NODE_ENV === 'production' && !process.env.ALLOW_FILE_STORE) throw new Error('DATABASE_URL is not set: refusing to keep accounts in a file that a deploy would wipe');
+  return fileStore();
+}
+export const db = (): Store => (store ??= pickStore());
 export const usingFileStore = () => !process.env.DATABASE_URL;

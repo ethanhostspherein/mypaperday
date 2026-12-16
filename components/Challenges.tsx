@@ -11,7 +11,7 @@ import {
   CHALLENGE_IDEAS, challengeDays, endChallenge, isDone, startChallenge, toggleTick, useChallenges, useHealth,
   type Challenge,
 } from '@/lib/health';
-import { seeded } from '@/lib/dates';
+import { seeded, todayKey } from '@/lib/dates';
 import { t } from '@/lib/motion';
 
 /*
@@ -41,7 +41,7 @@ function Chart({ c, today }: { c: Challenge; today: string }) {
             {c.auto && ` · fills in ${AUTO_NOTE[c.auto]}`}
           </p>
         </div>
-        <button type="button" aria-label={`Stop the challenge “${c.title}”`} onClick={() => { if (confirm(`Stop “${c.title}”? Its stickers go too.`)) endChallenge(c.id); }}
+        <button type="button" aria-label={`Stop the challenge “${c.title}”`} onClick={() => { if (confirm(`Stop “${c.title}”? It leaves your list; the stickers you earned stay in your records.`)) endChallenge(c.id, todayKey()); }}
           className="grid size-8 flex-none place-items-center rounded-full text-mute hover:bg-soft"><X size={14} /></button>
       </div>
       <div className="grid grid-cols-10 gap-[3px]" role="group" aria-label={`${c.title}: days`}>
@@ -77,7 +77,7 @@ function Chart({ c, today }: { c: Challenge; today: string }) {
 
 export function ChallengesCard() {
   const { today } = usePlanner();
-  const { list } = useChallenges();
+  const list = useChallenges().list.filter(c => !c.ended);
   const [adding, setAdding] = useState(false);
   const [title, setTitle] = useState('');
   const shown = list.filter(c => challengeDays(c).at(-1)! >= today || c.start > today).concat(list.filter(c => challengeDays(c).at(-1)! < today)).slice(0, 6);

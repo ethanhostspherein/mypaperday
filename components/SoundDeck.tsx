@@ -26,9 +26,9 @@ export function SoundDeck() {
   return (
     <section aria-labelledby="deck-title" className="mt-3.5 border-t border-line pt-3.5">
       <div className="mb-2.5 flex min-h-8 items-center justify-between gap-2">
-        <h2 id="deck-title" className="m-0 text-xs font-semibold text-mute">Background sound{on.length > 1 ? ` · ${on.length} mixed` : ''}</h2>
+        <h2 id="deck-title" className="m-0 text-sm font-semibold text-mute">Background sound{on.length > 1 ? ` · ${on.length} mixed` : ''}</h2>
         {on.length > 0 && (
-          <button type="button" onClick={clearMix} className="cursor-pointer rounded-md px-1.5 py-1 text-[12px] text-mute underline underline-offset-2 hover:text-ink pointer-coarse:min-h-11">Clear</button>
+          <button type="button" onClick={clearMix} className="cursor-pointer rounded-md px-1.5 py-1 text-sm text-mute underline underline-offset-2 hover:text-ink pointer-coarse:min-h-11">Clear</button>
         )}
       </div>
 
@@ -42,7 +42,7 @@ export function SoundDeck() {
             return (
               <div key={x.id} className={cx('deck-key grid content-start rounded-[11px]', lit && 'is-on')}>
                 <button type="button" aria-pressed={lit} onClick={() => press(x.id)}
-                  className="relative grid min-h-[62px] cursor-pointer justify-items-center gap-1 rounded-[11px] px-1 pt-2.5 pb-1.5 text-[11.5px] leading-tight font-semibold">
+                  className="relative grid min-h-[62px] cursor-pointer justify-items-center gap-1 rounded-[11px] px-1 pt-2.5 pb-1.5 text-[0.8125rem] leading-tight font-semibold">
                   <span className="deck-led absolute top-1.5 right-1.5" aria-hidden="true" />
                   <Icon size={19} strokeWidth={1.8} aria-hidden="true" />
                   <span className="text-center">{x.label}</span>
@@ -65,7 +65,7 @@ export function SoundDeck() {
       <div className="mt-2.5 flex flex-wrap gap-1.5" role="group" aria-label="Ready-made mixes">
         {MIXES.map(m => (
           <button key={m.id} type="button" onClick={() => { unlockAudio(); loadMix(m.levels); }}
-            className="min-h-9 cursor-pointer rounded-full border border-line bg-panel px-3 text-[12.5px] font-medium text-ink transition-[transform,background-color] duration-150 hover:bg-soft active:scale-[.96] pointer-coarse:min-h-10">
+            className="min-h-9 cursor-pointer rounded-full border border-line bg-panel px-3 text-sm font-medium text-ink transition-[transform,background-color] duration-150 hover:bg-soft active:scale-[.96] pointer-coarse:min-h-10">
             {m.label}
           </button>
         ))}
@@ -74,10 +74,10 @@ export function SoundDeck() {
       <div className="mt-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2.5">
         <Seg id="sound-mode" label="When sound plays" options={['timer', 'always'] as const} value={s.mode}
           onChange={mode => SOUND.set(v => ({ ...v, mode }))}
-          render={k => <span className="text-[12.5px]">{k === 'timer' ? 'With the timer' : 'Any time'}</span>} />
+          render={k => <span className="text-sm">{k === 'timer' ? 'With the timer' : 'Any time'}</span>} />
         <button type="button" disabled={!on.length} aria-pressed={s.on}
           onClick={() => { unlockAudio(); SOUND.set(v => ({ ...v, on: !v.on, hush: false })); }}
-          className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full bg-ink px-4 text-[13px] font-semibold text-panel transition-transform duration-150 active:scale-[.96] disabled:cursor-default disabled:opacity-40">
+          className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-full bg-ink px-4 text-sm font-semibold text-on-ink transition-transform duration-150 active:scale-[.96] disabled:cursor-default disabled:opacity-40">
           {s.on ? <Square size={13} fill="currentColor" /> : <Play size={13} fill="currentColor" />}{s.on ? 'Stop' : 'Play now'}
         </button>
       </div>
@@ -91,7 +91,7 @@ export function SoundDeck() {
           className="m-0 h-6 flex-1 cursor-pointer accent-acc-strong" />
       </label>
 
-      <p className="m-0 text-xs text-mute" aria-live="polite">
+      <p className="m-0 text-sm text-mute" aria-live="polite">
         {!on.length ? 'Press a key to choose a sound. Press more than one to mix them.'
           : playing ? `${on.map(x => x.label).join(' + ')} playing${s.mode === 'always' || s.on ? '. It keeps going on other pages.' : ' while the sand runs.'}`
           : s.mode === 'timer' ? 'Starts when you turn the hourglass over.' : 'Press Play now to start.'}
@@ -99,13 +99,13 @@ export function SoundDeck() {
 
       <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-line pt-3">
         <Bell size={14} className="text-mute" aria-hidden="true" />
-        <label htmlFor="chime" className="text-xs font-semibold text-mute">When time is up</label>
+        <label htmlFor="chime" className="text-sm font-semibold text-mute">When time is up</label>
         <select id="chime" value={s.chime} onChange={e => { const chime = e.target.value as ChimeId; SOUND.set(v => ({ ...v, chime })); ringChime(chime); }}
-          className="min-h-9 rounded-full border border-line bg-panel px-3 text-[13px]">
+          className="min-h-9 rounded-full border border-line bg-panel px-3 text-sm">
           {CHIMES.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
         </select>
         {s.chime !== 'off' && (
-          <button type="button" onClick={() => ringChime()} className="cursor-pointer text-[12.5px] text-mute underline underline-offset-2 hover:text-ink pointer-coarse:min-h-10">Hear it</button>
+          <button type="button" onClick={() => ringChime()} className="cursor-pointer text-sm text-mute underline underline-offset-2 hover:text-ink pointer-coarse:min-h-10">Hear it</button>
         )}
       </div>
     </section>

@@ -54,17 +54,17 @@ export function TodayPanel() {
         <motion.div key={`t-${selected}`} {...flip} transition={{ duration: 0.22, delay: 0.03, ease: ease.out }} className="min-w-0 flex-1">
           <div className="flex min-w-0 items-center gap-2">
             <h2 className="m-0 truncate text-[15px] leading-5 font-semibold">{WEEKDAYS[dowIndex(d)]}</h2>
-            {isToday && <span className="flex-none rounded-full bg-acc-strong/12 px-2 text-[11px] leading-5 font-semibold text-acc-strong">Today</span>}
+            {isToday && <span className="flex-none rounded-full bg-acc-strong/12 px-2 text-[0.8125rem] leading-5 font-semibold text-acc-strong">Today</span>}
           </div>
-          <p className="m-0 truncate text-[13px] leading-[18px] text-mute tabular-nums">{d.getDate()} {MONTHS[d.getMonth()]} {d.getFullYear()}</p>
+          <p className="m-0 truncate text-sm leading-[18px] text-mute tabular-nums">{d.getDate()} {MONTHS[d.getMonth()]} {d.getFullYear()}</p>
           {hols.length > 0 && (
-            <p className="m-0 flex min-w-0 text-[12px] leading-[18px]">
+            <p className="m-0 flex min-w-0 text-sm leading-[18px]">
               <HolidayTag h={hols[0]} className="min-w-0" />
               {hols.length > 1 && <span className="flex-none pl-1 text-mute tabular-nums" title={hols.slice(1).map(h => h.name).join(', ')}>+{hols.length - 1}</span>}
             </p>
           )}
           {!isToday && (
-            <button type="button" className="border-0 bg-transparent p-0 text-[13px] leading-[18px] font-semibold text-acc-strong underline underline-offset-[3px] pointer-coarse:min-h-11" onClick={() => select(today)}>
+            <button type="button" className="border-0 bg-transparent p-0 text-sm leading-[18px] font-semibold text-acc-strong underline underline-offset-[3px] pointer-coarse:min-h-11" onClick={() => select(today)}>
               Back to today
             </button>
           )}
@@ -80,7 +80,7 @@ export function TodayPanel() {
         <button
           type="button"
           onClick={() => dispatchEvent(new Event('tackday:settings'))}
-          className="mt-2 inline-flex cursor-pointer items-center gap-1.5 border-0 bg-transparent px-0 py-1 text-[13px] text-mute underline-offset-[3px] hover:text-ink hover:underline pointer-coarse:min-h-10"
+          className="mt-2 inline-flex cursor-pointer items-center gap-1.5 border-0 bg-transparent px-0 py-1 text-sm text-mute underline-offset-[3px] hover:text-ink hover:underline pointer-coarse:min-h-10"
         >
           <CloudSun aria-hidden size={14} />Add your city for weather
         </button>
@@ -88,7 +88,7 @@ export function TodayPanel() {
       {review && (
         <Link
           href={`/review?w=${review}`}
-          className="mt-3 flex min-h-10 items-center justify-between gap-2 rounded-[10px] bg-acc-strong/10 px-3 text-[13px] font-semibold text-acc-strong no-underline transition-colors duration-150 hover:bg-acc-strong/15"
+          className="mt-3 flex min-h-10 items-center justify-between gap-2 rounded-[10px] bg-acc-strong/10 px-3 text-sm font-semibold text-acc-strong no-underline transition-colors duration-150 hover:bg-acc-strong/15"
         >
           Your week in review
           <ArrowRight aria-hidden size={15} />
@@ -104,7 +104,7 @@ export function TodayPanel() {
               transition={{ duration: 0.4, ease: ease.out }}
             />
           </div>
-          <small className="text-xs whitespace-nowrap text-mute tabular-nums">{done} of {list.length} done</small>
+          <small className="text-sm whitespace-nowrap text-mute tabular-nums">{done} of {list.length} done</small>
         </div>
       )}
       {list.length ? (
@@ -123,7 +123,7 @@ export function TodayPanel() {
                 <Check done={n.done} onToggle={() => toggleNote(n.id, n.date)} label={`Done: ${n.text}`} color={n.color} />
                 <button type="button" className="grid min-w-0 flex-1 gap-0.5 border-0 bg-transparent p-0 text-left leading-5" onClick={() => openEditor(n.id)}>
                   {isPr && (
-                    <span className="inline-flex items-center gap-1 text-[11px] font-bold tracking-wide text-acc-strong uppercase">
+                    <span className="inline-flex items-center gap-1 text-[0.8125rem] font-bold tracking-wide text-acc-strong uppercase">
                       <PinGlyph aria-hidden size={11} strokeWidth={2.5} />Priority
                     </span>
                   )}
@@ -133,7 +133,7 @@ export function TodayPanel() {
                   )}>
                     {n.text}
                   </span>
-                  <small className="truncate text-xs leading-4 text-mute tabular-nums">{n.time || 'Any time'}{n.repeat ? ` · ${REPEAT_LABEL[n.repeat]}` : ''}{n.remind && n.time ? ' · reminder' : ''}</small>
+                  <small className="truncate text-sm leading-4 text-mute tabular-nums">{n.time || 'Any time'}{n.repeat ? ` · ${REPEAT_LABEL[n.repeat]}` : ''}{n.remind && n.time ? ' · reminder' : ''}</small>
                 </button>
                 {!n.repeat && (
                   <Button
@@ -156,7 +156,7 @@ export function TodayPanel() {
       ) : (
         <div className="mt-2 py-6 text-center">
           <p className="m-0 font-hand text-[28px] leading-8 font-bold text-mute">Open day</p>
-          <small className="mt-1 block text-[13px] text-mute">Nothing pinned to this date.</small>
+          <small className="mt-1 block text-sm text-mute">Nothing pinned to this date.</small>
         </div>
       )}
       {adding ? (
@@ -188,14 +188,14 @@ export function TodayPanel() {
         </button>
       )}
       {notes.some(n => n.sample) && (
-        <p className="mt-3 mb-0 text-xs text-mute">
+        <p className="mt-3 mb-0 text-sm text-mute">
           These are sample notes.{' '}
-          <button type="button" className="border-0 bg-transparent px-0.5 text-xs font-semibold text-acc-strong underline pointer-coarse:min-h-11 pointer-coarse:px-2" onClick={clearSamples}>Clear them</button>
+          <button type="button" className="border-0 bg-transparent px-0.5 text-sm font-semibold text-acc-strong underline pointer-coarse:min-h-11 pointer-coarse:px-2" onClick={clearSamples}>Clear them</button>
         </p>
       )}
       {selected <= today && (
         <div className="mt-4 border-t border-line pt-3">
-          <h3 className="m-0 text-xs font-semibold text-mute">One line</h3>
+          <h3 className="m-0 text-sm font-semibold text-mute">One line</h3>
           <div className="mt-1 border-b border-line pb-0.5">
             <JournalLine key={selected} day={selected} placeholder={isToday ? 'How did today go?' : 'How did the day go?'} />
           </div>
@@ -229,7 +229,7 @@ function WeatherNow({ w, now, days, selected, onPick }: {
             {now ? <>{now.temp}° <span className="font-medium text-mute">now</span></> : <>{w.hi}° <span className="font-medium text-mute">/ {w.lo}°</span></>}
             <span className="font-medium text-mute"> · {wmo(now ? now.code : w.code).label}</span>
           </p>
-          <p className="m-0 mt-0.5 truncate text-[12px] text-mute tabular-nums">
+          <p className="m-0 mt-0.5 truncate text-sm text-mute tabular-nums">
             {[
               now && `High ${w.hi}° · low ${w.lo}°`,
               now?.feels != null && now.feels !== now.temp && `feels ${now.feels}°`,
@@ -248,8 +248,8 @@ function WeatherNow({ w, now, days, selected, onPick }: {
             return (
               <button key={d.day} type="button" onClick={() => onPick(d.day)} aria-pressed={on}
                 aria-label={`${WEEKDAYS[dowIndex(dt)]}: ${wmo(d.code).label}, ${d.hi}° / ${d.lo}°`}
-                className={cx('grid min-h-[68px] cursor-pointer justify-items-center gap-1 rounded-[10px] border-0 px-0 py-1.5 text-[11px] tabular-nums transition-colors duration-150',
-                  on ? 'bg-ink text-panel' : 'bg-transparent text-mute hover:bg-soft hover:text-ink')}>
+                className={cx('grid min-h-[68px] cursor-pointer justify-items-center gap-1 rounded-[10px] border-0 px-0 py-1.5 text-[0.8125rem] tabular-nums transition-colors duration-150',
+                  on ? 'bg-ink text-on-ink' : 'bg-transparent text-mute hover:bg-soft hover:text-ink')}>
                 <span className="font-semibold">{DOW[dowIndex(dt)].slice(0, 2)}</span>
                 <WeatherIcon code={d.code} size={15} className={on ? '' : 'text-ink'} />
                 <span className={cx('font-semibold', on ? '' : 'text-ink')}>{d.hi}°</span>
